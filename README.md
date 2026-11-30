@@ -4,7 +4,7 @@
 
 **A proxy you can actually watch think.**
 
-Three backends. One Caddy. Fifteen Caddyfiles you hot-swap while it runs —
+Three backends. One Caddy. Sixteen Caddyfiles you hot-swap while it runs —
 routing, every load-balancing policy, passive **and** active health checks,
 retries, a redeploy nobody notices — live, in Docker Compose, under your own
 curls.
@@ -91,7 +91,7 @@ exact commands, Windows → WSL2).
 
 ## 🧪 Step gallery
 
-Fifteen self-contained Caddyfiles in [`steps/`](steps/) — each one a
+Sixteen self-contained Caddyfiles in [`steps/`](steps/) — each one a
 complete config with its probe commands and expected outcome in the
 header. Switch live; the running Caddy is never restarted.
 
@@ -112,6 +112,7 @@ header. Switch live; the running Caddy is never restarted.
 | 13  | [Retries][s13]             | `s=13`          | dial failures retry everything; clean 5xx never (default)     |
 | 14  | [Hold pattern][s14]        | `s=14`          | redeploy the ONLY backend: 25/25 × 200, one request held      |
 | 15  | [Dynamic upstreams][s15]   | `s=15`          | the pool follows DNS: scale 3 → three counters; scale 1 → one |
+| 16  | [caddy adapt][s16]         | `s=16`          | ten Caddyfile lines → 68 of JSON; route groups unmasked       |
 
 [s1]: steps/01-hello.caddyfile
 [s2]: steps/02-matchers.caddyfile
@@ -128,6 +129,7 @@ header. Switch live; the running Caddy is never restarted.
 [s13]: steps/13-retries.caddyfile
 [s14]: steps/14-hold.caddyfile
 [s15]: steps/15-dynamic.caddyfile
+[s16]: steps/16-adapt.caddyfile
 
 **The walkthrough with real captured output for every step is
 [docs/LAB.md](docs/LAB.md).**
@@ -202,7 +204,7 @@ practical-caddy/
 
 ## 🏆 Challenges
 
-After the fifteen steps, three extensions (all against your own stack):
+After the sixteen steps, three extensions (all against your own stack):
 
 1. **A fourth backend** — add `api4` (compose + step 09's config), keep
    the `header` policy, and count which customers switch homes when the

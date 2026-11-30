@@ -42,7 +42,9 @@ make check                              # lint + validate all step Caddyfiles
   could serve alone. New experiments are new `steps/NN-name.caddyfile`
   files, numbered in teaching order (01–25 across five acts, fixed from
   day one); step headers explain the directives, the probe commands, and
-  the expected outcome.
+  the expected outcome. Shipping a step touches THREE places: the step
+  file, its `docs/LAB.md` walkthrough, and its row (and count) in
+  README's step gallery — otherwise the README goes stale.
 - `api/server.js` stays **dependency-free plain Node** — backends run in
   `node:26-alpine` with no npm install. Configuration via env (`NAME`,
   `DELAY_MS`), never by copying the file three times. `make sick` breaks a

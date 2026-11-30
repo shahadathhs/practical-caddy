@@ -15,8 +15,8 @@ map and the walkthroughs.
 | IV — TLS               | 19–22 | `tls internal` + mTLS · real ACME locally (Pebble) · on-demand TLS · the fleet sharing one cert store                                                                                                         |
 | V — build your own     | 23–25 | xcaddy + caddy-ratelimit · caddy-l4 · `handle_response`                                                                                                                                                       |
 
-Steps 01–15 exist today. The map above is the full curriculum; later
-steps land in place, and the numbers never move.
+The walkthroughs below are the steps that exist. The map above is the
+full curriculum — later steps land in place, and the numbers never move.
 
 ## Step 01 — hello, Caddy
 
