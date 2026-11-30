@@ -127,10 +127,10 @@ if ! docker info >/dev/null 2>&1; then
 fi
 
 # ── Repo, dependencies, stack ─────────────────────────────────────────
-# The repo needs git to be a repo — init it if it isn't one yet.
+# husky's hooks install into .git — init the repo if it isn't one yet.
 # No commits are made here; committing stays yours.
 if ! git rev-parse --git-dir >/dev/null 2>&1; then
-  echo "Initializing git repository (no commits made)…"
+  echo "Initializing git repository (needed for the husky hooks — no commits made)…"
   git init >/dev/null
 fi
 

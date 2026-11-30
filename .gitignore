@@ -12,6 +12,9 @@ node_modules/
 *.swp
 .DS_Store
 
+# ── Husky runtime ──
+.husky/_
+
 # ── Lab runtime state (generated, never committed) ──
 conf.d/Caddyfile
 compose.override.yaml
