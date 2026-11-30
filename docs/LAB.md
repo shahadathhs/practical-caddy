@@ -183,6 +183,28 @@ concurrency and the same policy evens out (~a third each): the power of
 two choices needs real load to compare. A quiet fleet exposes the
 tie-breaker, not the algorithm.
 
+## Step 09 — the identity family
+
+```bash
+make step s=9
+for u in alice bob carol; do for i in 1 2 3; do curl -s -H "X-User-Id: $u" localhost:8080; done; done | cut -d' ' -f1 | grep -v x-forwarded | paste -sd' ' -
+make stop s=api2
+for u in alice bob carol; do printf '%-6s ' "$u"; curl -s -o /dev/null -w '%{http_code}\n' -H "X-User-Id: $u" localhost:8080; done
+make start s=api2
+```
+
+Expected: each customer pinned to one backend (deterministic, not
+necessarily even — in this mapping alice→api2, bob and carol→api1).
+After `make stop s=api2`: **alice 502**, bob 200, carol 200 — the hash
+keeps sending alice to her dead home. Failover is the health steps' job
+(11–12), not the hash's. Restart api2 and alice returns home.
+
+What to notice: HRW (rendezvous) hashing means the same value always
+maps to the same upstream — and when the pool changes, only the removed
+upstream's customers re-map. The step header also carries the ip_hash
+NAT warning and the cookie-variant try-it (Caddy mints the affinity
+cookie itself).
+
 ## How a step switch works
 
 `make step s=…` → `scripts/step.sh`:

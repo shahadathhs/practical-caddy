@@ -1,0 +1,62 @@
+# STEP 09 — The identity family: same customer, same backend
+#
+# State in the backends (a login, a cart) or state in the proxy? The
+# identity family routes by WHO is asking, so the fleet stays stateless
+# and "your" server is decided by a hash:
+#
+#   header X-User-Id   hash a request header — the direct sibling of
+#                      nginx's `hash $cookie_sid`
+#   ip_hash            hash the immediate peer IP — careful: everything
+#                      behind one NAT shares one key (see below)
+#   client_ip_hash     hash the REAL client IP — only meaningful with
+#                      trusted_proxies configured; without it, behaves
+#                      like ip_hash
+#   query / uri_hash   hash a query param / the request URI
+#   cookie             Caddy MINTS its own affinity cookie — a different
+#                      philosophy: nginx hashes a cookie you already
+#                      have, Caddy hands you one
+#
+# Every hash policy uses HRW (rendezvous) hashing: the same value always
+# maps to the same upstream, and when the upstream LIST changes, only
+# the customers of the removed backend re-map. The mapping is
+# deterministic — but not guaranteed to spread evenly (see the probe).
+#
+# Probe — three "customers", three requests each:
+#   for u in alice bob carol; do for i in 1 2 3; do curl -s -H "X-User-Id: $u" localhost:8080; done; done | cut -d' ' -f1 | grep -v x-forwarded | paste -sd' ' -
+#
+# Expected — one home per customer, stable across runs (your mapping
+# may differ; here alice lives on api2, bob AND carol on api1, and
+# nobody on api3 — HRW spreads by hash luck, not by fairness):
+#   api2 api2 api2 api1 api1 api1 api1 api1 api1
+#
+# The kill experiment — stop the backend ONE customer lives on:
+#   make stop s=api2
+#   for u in alice bob carol; do printf '%-6s ' "$u"; curl -s -o /dev/null -w '%{http_code}\n' -H "X-User-Id: $u" localhost:8080; done
+#   make start s=api2
+#
+# Expected — the hash does not know about health:
+#   alice  502      ← her home is down, and the hash keeps sending her to it
+#   bob    200      ← his home is alive, HRW keeps him there
+#   carol  200      ← untouched
+# Failover is not the hash's job — that is steps 11 and 12. (After
+# `make start`, alice lands right back on api2: consistent hashing.)
+#
+# Why ip_hash is risky, in one thought — every curl from your machine
+# shares docker's gateway IP, one hash key → one backend for EVERYONE.
+# Behind office NAT or a mobile carrier: the same. Switch the policy to
+# `ip_hash` and watch 6 curls hit the same backend 6 times.
+#
+# Try the cookie variant: change the policy line to `lb_policy cookie`
+# and watch Caddy mint one — the first response carries Set-Cookie, and
+# the rest of the session rides it:
+#   curl -si localhost:8080 | grep -i set-cookie
+#   curl -s -c /tmp/jar localhost:8080 >/dev/null
+#   for i in 1 2 3; do curl -s -b /tmp/jar localhost:8080; done | cut -d' ' -f1 | paste -sd' ' -
+#
+# Then:
+#   make step s=10
+:80 {
+	reverse_proxy api1:3000 api2:3000 api3:3000 {
+		lb_policy header X-User-Id
+	}
+}
