@@ -42,8 +42,7 @@
 # question into whatever serves the DNS records (that is service
 # discovery: Consul, Kubernetes, and friends).
 #
-# Act II ends here — v1 of the lab is complete. The curtain lifts at
-# step 16.
+# Act II ends here — the curtain lifts at step 16.
 :80 {
 	reverse_proxy {
 		dynamic a api1 3000 {
