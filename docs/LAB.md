@@ -102,6 +102,45 @@ That variance is the lesson: random keeps no state, so nothing needs
 coordinating, and 99 rolls even out statistically. nginx's default
 (round-robin — step 05's exact 1-2-3 cycling) is the deterministic twin.
 
+## Step 05 — round_robin
+
+```bash
+make step s=5
+for i in $(seq 1 12); do curl -s localhost:8080; done | cut -d' ' -f1 | paste -sd' ' -
+```
+
+Expected — identical on every run, even after a fresh reload:
+
+```
+api2 api3 api1 api2 api3 api1 api2 api3 api1 api2 api3 api1
+```
+
+(the wheel starts one notch in — the counter ticks before it picks; the
+lesson is the strict cycle, not the starting slot)
+
+What to notice: run it twice — deterministic, unlike step 04's dice.
+nginx's default policy is this one. nginx also keeps round-robin state
+per worker (the sibling nginx lab's step 02 exists to fix that with a
+shared `zone`); single-process Caddy has no such surprise to fix.
+
+## Step 06 — weighted_round_robin
+
+```bash
+make step s=6
+for i in $(seq 1 10); do curl -s localhost:8080; done | cut -d' ' -f1 | paste -sd' ' -
+```
+
+Expected:
+
+```
+api1 api1 api1 api2 api3 api1 api1 api1 api2 api3
+```
+
+What to notice: same 60/20/20 share as nginx's `weight=3`, but a
+different rhythm — nginx interleaves smoothly, Caddy takes runs of three.
+Count it: 6/2/2 out of 10. Bonus experiment in the step header: weight
+`0` drains a backend for new requests without deleting its line.
+
 ## How a step switch works
 
 `make step s=…` → `scripts/step.sh`:

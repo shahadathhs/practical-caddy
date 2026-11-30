@@ -1,0 +1,33 @@
+# STEP 05 — round_robin: the deterministic twin
+#
+# Step 04's histogram changed on every run. round_robin replaces the
+# dice with a queue — one request each, in order, forever:
+#
+#   api1 → api2 → api3 → api1 → …
+#
+# This is exactly nginx's DEFAULT policy; Caddy makes you say it out
+# loud. And one thing nginx needs here, Caddy doesn't: nginx keeps
+# round-robin state PER WORKER — every worker restarts its own sequence,
+# and the sibling nginx lab spends its step 02 fixing that with a shared
+# `zone`. Caddy is a single process: the counter is the counter.
+#
+# Run the probe twice: identical output, both times. That determinism is
+# the whole point — predictable for tests and reproducible for demos —
+# and the whole weakness: zero load-awareness. A drowning backend gets
+# its turn exactly as often as a healthy one.
+#
+# Probe (the sequence, not the histogram):
+#   for i in $(seq 1 12); do curl -s localhost:8080; done | cut -d' ' -f1 | paste -sd' ' -
+#
+# Expected — identical on every run, even after a fresh reload:
+#   api2 api3 api1 api2 api3 api1 api2 api3 api1 api2 api3 api1
+# (the wheel starts one notch in — the counter ticks before it picks;
+# the lesson is the strict cycle, not the starting slot)
+#
+# Then:
+#   make step s=6
+:80 {
+	reverse_proxy api1:3000 api2:3000 api3:3000 {
+		lb_policy round_robin
+	}
+}
