@@ -28,8 +28,9 @@ make step s=1                           # switch the active step (s=steps/01-hel
 | IV — TLS               | 19–22 | internal CA + mTLS, real ACME via a local Pebble, on-demand TLS, the fleet sharing one cert store                                                                                               |
 | V — build your own     | 23–25 | xcaddy, caddy-l4, `handle_response`                                                                                                                                                             |
 
-Acts ship as volumes: v1 = acts I–II, v2 adds the curtain + TLS, v3 the builds.
-Numbering is fixed from day one so links never rot.
+Acts ship as volumes: v1 (acts I–II, steps 01–15) is **complete**; v2
+adds the curtain + TLS, v3 the builds. Numbering was fixed from day one
+so links never rot.
 
 ## Structure
 
