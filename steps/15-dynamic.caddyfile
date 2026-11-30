@@ -1,0 +1,54 @@
+# STEP 15 — Dynamic upstreams: the pool that follows DNS
+#
+# Every step so far named its backends in the config: api1, api2, api3 —
+# a static list that only changes when the config does. Dynamic
+# upstreams replace the list with a QUESTION, asked on a refresh timer:
+# "who answers to this DNS name right now?"
+#
+#   dynamic a api1 3000    resolve the name api1, port 3000 — each A
+#                          record becomes one upstream
+#   refresh 3s             ask again every 3s (default 1m — impatient
+#                          for a lab; also see resolvers, dial_timeout)
+#
+# Docker's embedded DNS makes this sing: one SERVICE name resolves to
+# every container running it. Scale the service and the pool grows —
+# scale it down and the pool shrinks — no config change, no reload. The
+# bodies prove it: each container counts its own "handled" requests, so
+# three containers behind one name print three advancing counters.
+#
+# The experiment — grow the fleet:
+#   docker compose up -d --scale api1=3
+#   sleep 4                      # let one refresh cycle pass
+#   for i in $(seq 1 9); do curl -s localhost:8080; done | cut -d' ' -f4 | grep -v x-forwarded | paste -sd' ' -
+#
+# Expected — three counters, one pool (round_robin cycling A, B, C; your
+# numbers differ, the SHAPE doesn't — three counters advancing):
+#   4 4 10 5 5 11 6 6 12
+#
+# Shrink it:
+#   docker compose up -d --scale api1=1
+#   sleep 4
+#   for i in $(seq 1 6); do curl -s localhost:8080; done | cut -d' ' -f4 | grep -v x-forwarded | paste -sd' ' -
+#
+# Expected — one counter, climbing alone:
+#   13 14 15 16 17 18
+#
+# (The scale-down above already restores the fleet to one container.)
+#
+# Caveats worth carrying forward: active health checks (step 12) do NOT
+# run for dynamic upstreams; passive health is weaker on pools that
+# churn; and the docs' honest advice — dynamic modules ideally return
+# only healthy, usable backends, which pushes the "who is healthy"
+# question into whatever serves the DNS records (that is service
+# discovery: Consul, Kubernetes, and friends).
+#
+# Act II ends here — v1 of the lab is complete. The curtain lifts at
+# step 16.
+:80 {
+	reverse_proxy {
+		dynamic a api1 3000 {
+			refresh 3s
+		}
+		lb_policy round_robin
+	}
+}

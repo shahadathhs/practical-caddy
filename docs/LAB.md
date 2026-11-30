@@ -298,6 +298,26 @@ the queue: a redeploy of the only backend is invisible to customers,
 bounded by `lb_try_duration`. Hold time is latency, not magic — size
 the window to your slowest deploy.
 
+## Step 15 — dynamic upstreams
+
+```bash
+make step s=15
+docker compose up -d --scale api1=3
+sleep 4
+for i in $(seq 1 9); do curl -s localhost:8080; done | cut -d' ' -f4 | grep -v x-forwarded | paste -sd' ' -
+docker compose up -d --scale api1=1
+sleep 4
+for i in $(seq 1 6); do curl -s localhost:8080; done | cut -d' ' -f4 | grep -v x-forwarded | paste -sd' ' -
+```
+
+Expected: three counters advancing in lockstep (`4 4 10 5 5 11 6 6 12`)
+— one DNS name, three live backends, round-robin through them — then
+after the scale-down, one counter climbing alone
+(`13 14 15 16 17 18`). The pool follows DNS on the refresh timer;
+scaling needs no config change and no reload. Caveats: active health
+checks don't run for dynamic upstreams — the "who is healthy" question
+moves into whatever serves the records (service discovery's real job).
+
 ## How a step switch works
 
 `make step s=…` → `scripts/step.sh`:
