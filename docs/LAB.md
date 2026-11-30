@@ -146,24 +146,25 @@ Count it: 6/2/2 out of 10. Bonus experiment in the step header: weight
 ```bash
 make step s=7
 make slow api=api1 ms=2000
-seq 1 12 | xargs -P 12 -I{} curl -s localhost:8080 | cut -d' ' -f1 | grep -v x-forwarded | sort | uniq -c
+seq 1 36 | xargs -P 12 -I{} curl -s localhost:8080 | cut -d' ' -f1 | grep -v x-forwarded | sort | uniq -c
 make normal api=api1
 ```
 
-Expected — the slow backend gets stuck with ~one request while the fast
-pair takes the rest:
+Expected — the slow backend keeps only what it was handed when the burst
+began; everything after routes around it:
 
 ```
- 1 api1
- 6 api2
- 5 api3
+ 4 api1
+16 api2
+16 api3
 ```
 
 What to notice: every policy before this one routed by count; least_conn
-routes by load — and the "busy" counter in each body is the exact number
-the policy reads. This is where `make slow` earns its keep: it recreates
-api1's container (request counter restarts at 0) and gives it a 2s
-per-response delay.
+routes by load — the "busy" counter in each body is the exact number the
+policy reads. Fire only 12 concurrent and the split becomes ~4/4/4: short
+bursts end in ties, ties break randomly, and the slow backend gets its
+fair share of the pile. least_conn equalizes in-flight work — it does
+not starve the slow backend.
 
 ## How a step switch works
 

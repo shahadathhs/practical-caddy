@@ -1,0 +1,46 @@
+# STEP 07 — least_conn: stop routing by count, route by load
+#
+# Random, round-robin and weighted share one blind spot: they distribute
+# the NUMBER of requests, not the WORK. Make one backend slow and those
+# policies keep handing it new requests while it drowns — the fast pair
+# idles, the customer waits.
+#
+# least_conn sends each new request to the upstream with the fewest
+# IN-FLIGHT requests. The lab's backends report exactly that number in
+# their bodies (the "busy" counter) — the policy's input, printed where
+# you can watch it.
+#
+# The experiment:
+#   make slow api=api1 ms=2000     # api1 now takes 2s per response
+#
+# Probe (36 requests, 12 concurrent — SUSTAINED load is the point):
+#   seq 1 36 | xargs -P 12 -I{} curl -s localhost:8080 | cut -d' ' -f1 | grep -v x-forwarded | sort | uniq -c
+#
+# Expected — api1 keeps only what it was handed when the burst began;
+# every request after that routes around it:
+#     4 api1
+#    16 api2
+#    16 api3
+#
+# A subtlety worth seeing: fire only 12 concurrent instead —
+#   seq 1 12 | xargs -P 12 -I{} curl -s localhost:8080 | cut -d' ' -f1 | grep -v x-forwarded | sort | uniq -c
+# and the split comes out ~4/4/4. Short bursts end in TIES (every
+# backend momentarily at the same in-flight count) and ties break
+# randomly, so the slow backend gets its "fair" share of the pile.
+# least_conn equalizes in-flight work; it never promises the slow
+# backend gets nothing.
+#
+# Watch the bodies to see api1 drown in plain sight (busy count climbs
+# while the others stay low):
+#   seq 1 36 | xargs -P 12 -I{} curl -s localhost:8080 | grep busy | sort | uniq -c | head
+#
+# Restore the fleet when done:
+#   make normal api=api1
+#
+# Then:
+#   make step s=8
+:80 {
+	reverse_proxy api1:3000 api2:3000 api3:3000 {
+		lb_policy least_conn
+	}
+}
