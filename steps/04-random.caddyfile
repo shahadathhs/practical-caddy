@@ -1,0 +1,39 @@
+# STEP 04 — random: the default you never asked for
+#
+# Step 03 proxied with no lb_policy at all — and traffic still spread
+# across all three backends. That was Caddy's DEFAULT policy at work:
+# random. (nginx's default is round-robin — opposite instinct.)
+#
+# Why would random be the default?
+#
+#   - nothing to remember: no sequence, no shared counter, no "whose
+#     turn is it" — every request is an independent dice roll, so there
+#     is nothing to coordinate and nothing that can drift
+#   - even over volume: dice average out — 99 requests land roughly a
+#     third each, but almost never EXACTLY a third each
+#   - no pattern to trip on: a fixed 1-2-3 cycle is predictable (and
+#     pairs badly with retries and caches); random arrival order has no
+#     rhythm to poison
+#
+# The explicit lb_policy line below changes nothing at runtime — it
+# documents the default, so the config says what it does.
+#
+# Probe (the histogram):
+#   for i in $(seq 1 99); do curl -s localhost:8080; done | cut -d' ' -f1 | sort | uniq -c
+#
+# Expected — roughly a third each, never exactly:
+#        34 api1
+#        31 api2
+#        34 api3
+#
+# Run the probe twice: the counts differ between runs. That variance IS
+# the fingerprint of randomness — step 05's round_robin prints the exact
+# same histogram every single time.
+#
+# Then:
+#   make step s=5
+:80 {
+	reverse_proxy api1:3000 api2:3000 api3:3000 {
+		lb_policy random
+	}
+}

@@ -90,6 +90,18 @@ docker-network address, appended after stripping any value the client
 tried to spoof. nginx needs `proxy_set_header` for this; Caddy does it
 unless you say otherwise.
 
+## Step 04 — random, the default
+
+```bash
+make step s=4
+for i in $(seq 1 99); do curl -s localhost:8080; done | cut -d' ' -f1 | sort | uniq -c
+```
+
+Roughly a third each — and different numbers on every run. Run it twice.
+That variance is the lesson: random keeps no state, so nothing needs
+coordinating, and 99 rolls even out statistically. nginx's default
+(round-robin — step 05's exact 1-2-3 cycling) is the deterministic twin.
+
 ## How a step switch works
 
 `make step s=…` → `scripts/step.sh`:
