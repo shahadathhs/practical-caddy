@@ -12,7 +12,7 @@ curls.
 [![CI](https://github.com/shahadathhs/practical-caddy/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/shahadathhs/practical-caddy/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![caddy](https://img.shields.io/badge/caddy-2.11-1F88C7)](https://caddyserver.com)
-[![Code Style: Prettier](https://img.shields.io/badge/code_style-prettier-ff69b4.svg)](prettier.config.mjs)
+[![code style: caddy fmt](https://img.shields.io/badge/code_style-caddy_fmt-1F88C7)](https://caddyserver.com/docs/command-line#caddy-fmt)
 
 [Quick start](#-quick-start) · [Step gallery](#-step-gallery) ·
 [Walkthrough](docs/LAB.md) · [Concepts](docs/BASICS.md)
@@ -161,22 +161,23 @@ step 01 from scratch.
 
 ## ⚙️ Commands
 
-| Make                        | What it does                                    |
-| --------------------------- | ----------------------------------------------- |
-| `make setup`                | first-time: prerequisites + deps + stack        |
-| `make up` / `make down`     | start / stop the lab                            |
-| `make step s=…`             | switch the active step (full path or `s=3`)     |
-| `make reset`                | back to step 01                                 |
-| `make stop s=api2`          | stop one backend (failover demos)               |
-| `make start s=api2`         | start it again                                  |
-| `make slow api=… ms=…`      | artificial backend delay (`make normal` undoes) |
-| `make sick` / `make heal`   | break a backend (every path 503) / fix it       |
-| `make recreate s=api1`      | force-recreate one backend (the hold demo)      |
-| `make logs s=caddy`         | tail a service's logs                           |
-| `make lint` / `make format` | oxlint + prettier                               |
-| `make validate-steps`       | `caddy validate` over every step Caddyfile      |
-| `make check`                | all quality gates (the CI gate)                 |
-| `make help`                 | list all targets                                |
+| Make                        | What it does                                       |
+| --------------------------- | -------------------------------------------------- |
+| `make setup`                | first-time: prerequisites + deps + stack           |
+| `make up` / `make down`     | start / stop the lab                               |
+| `make step s=…`             | switch the active step (full path or `s=3`)        |
+| `make reset`                | back to step 01                                    |
+| `make stop s=api2`          | stop one backend (failover demos)                  |
+| `make start s=api2`         | start it again                                     |
+| `make slow api=… ms=…`      | artificial backend delay (`make normal` undoes)    |
+| `make sick` / `make heal`   | break a backend (every path 503) / fix it          |
+| `make recreate s=api1`      | force-recreate one backend (the hold demo)         |
+| `make logs s=caddy`         | tail a service's logs                              |
+| `make fmt`                  | `caddy fmt` — Caddy's own formatter, every step    |
+| `make lint` / `make format` | prettier (docs + config; Caddyfiles use caddy fmt) |
+| `make validate-steps`       | `caddy validate` over every step Caddyfile         |
+| `make check`                | all quality gates (the CI gate)                    |
+| `make help`                 | list all targets                                   |
 
 ## 📁 Repo layout
 

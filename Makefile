@@ -13,7 +13,10 @@
 # first match, and comments count too.
 CADDY_IMAGE := $(shell grep -oE 'caddy:[0-9.]+-alpine' compose.yaml | head -1)
 
-.PHONY: help setup install up down ps step reset stop start slow normal recreate sick heal logs lint format format-check validate-steps check version
+# the backends' runtime — node --check runs in it, same trick
+NODE_IMAGE := $(shell grep -oE 'node:[0-9]+-alpine' compose.yaml | head -1)
+
+.PHONY: help setup install up down ps step reset stop start slow normal recreate sick heal logs fmt fmt-check check-js lint format format-check validate-steps check version
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / \
@@ -79,26 +82,42 @@ logs: ## Tail a service's logs (default: caddy): make logs s=api1
 	docker compose logs --tail=50 $(or $(s),caddy)
 
 # ── Quality ──────────────────────────────────────────────────────────
+# The toolchain mirrors the repo's content: the product is Caddyfiles,
+# so Caddy's own tools check them (fmt + validate, in the pinned caddy
+# image); the one backend file is checked by its runtime (node --check
+# in the node image); prettier formats docs and config only.
 
-lint: ## Lint (oxlint) + format check (prettier)
+fmt: ## Format step Caddyfiles with caddy fmt (Caddy's own formatter)
+	@./scripts/fmt.sh
+
+fmt-check: ## Verify every step Caddyfile is caddy-fmt clean (the CI gate)
+	@docker run --rm -v "$(CURDIR)":/src -w /src $(CADDY_IMAGE) \
+	  sh -c 'for f in steps/*.caddyfile; do caddy fmt "$$f" | diff -q - "$$f" >/dev/null \
+	    || { echo "  ✗ not caddy-fmt clean: $$f (run: make fmt)"; exit 1; }; done; \
+	    echo "  ✓ all step Caddyfiles are caddy-fmt clean"'
+
+check-js: ## Syntax-check the backend with its own runtime (node --check)
+	@docker run --rm -v "$(CURDIR)":/src -w /src $(NODE_IMAGE) \
+	  node --check api/server.js && echo "  ✓ api/server.js (node --check)"
+
+lint: ## Prettier check on docs and config (md/yaml/json — never Caddyfiles)
 	pnpm lint
 
-format: ## Format everything (prettier)
+format: ## Prettier write on docs and config (Caddyfiles: make fmt)
 	pnpm format
 
-format-check: ## Check formatting without writing (prettier)
+format-check: ## Prettier check without writing (docs and config)
 	pnpm format:check
 
 validate-steps: ## Validate every step Caddyfile with caddy validate (needs Docker)
 	@for f in steps/*.caddyfile; do \
-	  tmp=$$(mktemp -d); cp "$$f" "$$tmp/Caddyfile"; \
-	  docker run --rm -v "$$tmp":/etc/caddy -w /etc/caddy \
-	    $(CADDY_IMAGE) caddy validate --config Caddyfile --adapter caddyfile >/dev/null 2>&1 \
-	    || { echo "  ✗ invalid: $$f"; rm -rf "$$tmp"; exit 1; }; \
-	  rm -rf "$$tmp"; echo "  ✓ $$f"; \
+	  docker run --rm -v "$(CURDIR)":/src -w /src \
+	    $(CADDY_IMAGE) caddy validate --config "$$f" --adapter caddyfile >/dev/null 2>&1 \
+	    || { echo "  ✗ invalid: $$f"; exit 1; }; \
+	  echo "  ✓ $$f"; \
 	done
 
-check: lint validate-steps ## Run all quality gates
+check: fmt-check validate-steps check-js lint ## Run all quality gates
 
 version: ## Print the running caddy and Docker Compose versions
 	@docker compose exec caddy caddy version 2>&1 || echo "caddy: stack not running — make up"

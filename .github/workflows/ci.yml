@@ -29,23 +29,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Lint
-        run: pnpm lint
-
       - name: Validate compose.yaml
         run: docker compose config -q
 
-      # every step Caddyfile must be loadable caddy — the type-check of this repo
-      - name: Validate every step Caddyfile (caddy validate)
-        run: |
-          image="$(grep -oE 'caddy:[0-9.]+-alpine' compose.yaml | head -1)"
-          for f in steps/*.caddyfile; do
-            tmp="$(mktemp -d)"
-            cp "$f" "$tmp/Caddyfile"
-            docker run --rm -v "$tmp:/etc/caddy" -w /etc/caddy \
-              "$image" caddy validate --config Caddyfile --adapter caddyfile >/dev/null || { echo "invalid: $f"; exit 1; }
-          done
-          echo "all step Caddyfiles valid"
+      # the quality gates, project-native: caddy fmt (formatting),
+      # caddy validate (validity) over every step Caddyfile, node
+      # --check on the backend, prettier on docs and config
+      - name: Quality gates
+        run: make check
 
   smoke:
     name: Smoke (stack up, requests 200 through Caddy)

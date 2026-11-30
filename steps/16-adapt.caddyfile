@@ -1,0 +1,51 @@
+# STEP 16 — caddy adapt: the JSON underneath the sugar
+#
+# The curtain act. Every Caddyfile you have written so far was adapted
+# to JSON before anything ran it — validate, reload, run all accept
+# either format, because the JSON is the ACTUAL config and the
+# Caddyfile is a friendly skin over it. Today you read your own:
+#
+#   caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile --pretty
+#
+# What you'll recognize in the output:
+#
+#   apps.http.servers.srv0     your `:80` site block, become a server
+#   routes[] … match[]         your matchers, as module objects
+#     ("http.matchers.path" for @api's path /api/*)
+#   handle[] … "handler"       each directive, a module with an ID —
+#     "http.handlers.reverse_proxy", "http.handlers.static_response"
+#   upstreams[].dial           api1:3000 … — and NO selection_policy
+#     block: that absence IS step 04's lesson, made visible
+#
+# The adapter is also where directive ORDER is decided: it sorts your
+# directives into the canonical order (handle blocks, being routes
+# already, stay as written — which is why step 02 worked the way it
+# did). And the two handle blocks? The adapter wraps them in a single
+# "subroute" handler — mutual exclusion was a route structure all
+# along.
+#
+# Probe — the behavior first:
+#   curl -s localhost:8080/
+#   curl -s localhost:8080/api/users
+#
+# Probe — then the truth underneath:
+#   docker compose exec caddy caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile --pretty | head -60
+#   docker compose exec caddy sh -c 'caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile | wc -l'
+#
+# Probe — the JSON stands alone (validate WITHOUT an adapter):
+#   docker compose exec caddy sh -c 'caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile > /tmp/lab.json && caddy validate --config /tmp/lab.json'
+#
+# Expected: "Valid configuration" — no adapter, no Caddyfile, just JSON.
+# The file you write is for humans; this is what the machine runs.
+#
+# Then:
+#   make step s=17
+:80 {
+	@api path /api/*
+	handle @api {
+		reverse_proxy api1:3000 api2:3000 api3:3000
+	}
+	handle {
+		respond "the static root would live here — today only /api/* is proxied"
+	}
+}

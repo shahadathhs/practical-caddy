@@ -57,12 +57,21 @@ make check                              # lint + validate all step Caddyfiles
   `compose.yaml`.
 - Validate before reload: `make step` runs `caddy validate` automatically;
   after touching any Caddyfile, run `make validate-steps`.
-- Caddyfiles use **tab indentation** (caddy fmt style) and are
-  hand-formatted (prettier ignores them); everything else (js/yaml/md/json)
-  is prettier-formatted (semi, double quotes, width 100). Linting: oxlint,
-  `correctness` as errors.
-- Git hooks (husky): pre-commit runs lint-staged (oxlint --fix + prettier on
-  staged files); commit-msg runs commitlint. Conventional commit style is
+- **The toolchain mirrors the repo's content**: the product is
+  Caddyfiles, so their checkers are Caddy's own tools, run in the images
+  pinned in compose.yaml (the host needs no caddy binary):
+  `caddy fmt` for formatting (`make fmt`, `make fmt-check`) and
+  `caddy validate` for validity (`make validate-steps`). The single
+  backend file is checked by its own runtime (`node --check`, `make
+check-js`). Prettier (via pnpm) formats only docs and config
+  (md/yaml/json) — it never touches Caddyfiles.
+- Caddyfiles use **tab indentation and caddy-fmt canonical style** —
+  run `make fmt` after editing one; CI rejects any Caddyfile that is
+  not caddy-fmt clean. Docs and config are prettier-formatted (semi,
+  double quotes, width 100).
+- Git hooks (husky): pre-commit runs lint-staged (caddy fmt on staged
+  Caddyfiles, node --check + prettier on the backend, prettier on docs
+  and config); commit-msg runs commitlint. Conventional commit style is
   **enforced** (`feat:`, `fix:`, `chore:`, `docs:` …).
 - Docs live in `docs/`, not the repo root.
 - Never commit unless explicitly asked.

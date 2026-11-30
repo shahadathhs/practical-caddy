@@ -5,7 +5,7 @@
   "description": "Hands-on Caddy lab — three backends and one Caddy via Docker Compose, with switchable step Caddyfiles: routing, every load-balancing policy, passive + active health checks, retries, the admin API, automatic HTTPS against a local ACME CA, and building your own binary",
   "packageManager": "pnpm@10.0.0",
   "scripts": {
-    "lint": "oxlint . && prettier --check .",
+    "lint": "prettier --check .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "husky"
@@ -15,7 +15,6 @@
     "@commitlint/config-conventional": "^21.2.4",
     "husky": "^9.1.7",
     "lint-staged": "^17.3.0",
-    "oxlint": "^1.94.0",
     "prettier": "^3.10.1"
   }
 }
