@@ -14,15 +14,17 @@
 #     ("http.matchers.path" for @api's path /api/*)
 #   handle[] … "handler"       each directive, a module with an ID —
 #     "http.handlers.reverse_proxy", "http.handlers.static_response"
+#   routes[].group             the handle blocks' mutual exclusion, made
+#     visible: routes sharing a group run exactly one of themselves
+#     (step 02's "handle" behavior was this, all along)
 #   upstreams[].dial           api1:3000 … — and NO selection_policy
 #     block: that absence IS step 04's lesson, made visible
 #
 # The adapter is also where directive ORDER is decided: it sorts your
 # directives into the canonical order (handle blocks, being routes
 # already, stay as written — which is why step 02 worked the way it
-# did). And the two handle blocks? The adapter wraps them in a single
-# "subroute" handler — mutual exclusion was a route structure all
-# along.
+# did). Ten lines of Caddyfile become sixty-eight lines of JSON: the
+# sugar is doing a lot.
 #
 # Probe — the behavior first:
 #   curl -s localhost:8080/
@@ -30,7 +32,7 @@
 #
 # Probe — then the truth underneath:
 #   docker compose exec caddy caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile --pretty | head -60
-#   docker compose exec caddy sh -c 'caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile | wc -l'
+#   docker compose exec caddy sh -c 'caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile --pretty | wc -l'
 #
 # Probe — the JSON stands alone (validate WITHOUT an adapter):
 #   docker compose exec caddy sh -c 'caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile > /tmp/lab.json && caddy validate --config /tmp/lab.json'

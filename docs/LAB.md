@@ -317,6 +317,24 @@ scaling needs no config change and no reload. Caveats: active health
 checks don't run for dynamic upstreams — the "who is healthy" question
 moves into whatever serves the records (service discovery's real job).
 
+## Step 16 — caddy adapt: the JSON underneath
+
+```bash
+make step s=16
+curl -s localhost:8080/ && curl -s localhost:8080/api/users | head -1
+docker compose exec caddy caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile --pretty | head -60
+docker compose exec caddy sh -c 'caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile > /tmp/lab.json && caddy validate --config /tmp/lab.json 2>&1 | tail -1'
+```
+
+Expected: the behavior unchanged, then the reveal — ten lines of
+Caddyfile are 68 lines of JSON: `apps.http.servers.srv0`, matchers as
+module objects, `handler: "reverse_proxy"`, `upstreams[].dial` — and no
+`selection_policy` block (the absent default, step 04 made visible).
+Look for `"group"` on the routes: the handle blocks' mutual exclusion
+from step 02 was a route group all along. The final command prints
+"Valid configuration" **without an adapter** — the JSON stands alone;
+the Caddyfile is for humans, this is what the machine runs.
+
 ## How a step switch works
 
 `make step s=…` → `scripts/step.sh`:
