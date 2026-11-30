@@ -205,6 +205,24 @@ upstream's customers re-map. The step header also carries the ip_hash
 NAT warning and the cookie-variant try-it (Caddy mints the affinity
 cookie itself).
 
+## Step 10 — composable policies
+
+```bash
+make step s=10
+for i in $(seq 1 6); do curl -s localhost:8080; done | cut -d' ' -f1 | grep -v x-forwarded | paste -sd' ' -
+for i in 1 2 3; do curl -s -H "X-User-Id: alice" localhost:8080; done | cut -d' ' -f1 | grep -v x-forwarded | paste -sd' ' -
+```
+
+Expected: strangers → `api1 api1 api1 api1 api1 api1` (the `first`
+fallback); alice → `api2 api2 api2` (pinned, same home as step 09). Bob
+pins to api1 — which is also the strangers' backend: served by identity
+and by default on the same upstream.
+
+What to notice: nginx gives you one scheme per upstream block; Caddy
+stacks them — `header` primary, `first` fallback, five lines. Real
+failover when api1 dies arrives with the health steps (11–12): `first`
+can only skip a backend it knows is dead.
+
 ## How a step switch works
 
 `make step s=…` → `scripts/step.sh`:

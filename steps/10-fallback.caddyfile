@@ -1,0 +1,46 @@
+# STEP 10 — Composable policies: primary + fallback
+#
+# nginx gives you one balancing scheme per upstream block. Caddy lets
+# you STACK them: some policies accept a fallback block — try the
+# primary, and if it cannot select, hand the decision to a second
+# policy:
+#
+#   lb_policy header X-User-Id {
+#       fallback first
+#   }
+#
+# Read it as two sentences: customers WITH an X-User-Id stay pinned to
+# their identity backend (step 09); everyone else falls through to
+# `first` — the first available upstream, in config order. That is a
+# primary/secondary topology in one word (nginx needs the `backup`
+# marker and a separate failover story).
+#
+# One honest caveat: `first` skips a dead backend only once something
+# TELLS it the backend is dead — that is what the health steps (11 and
+# 12) add. Without them, "first available" just means "first".
+#
+# Probe — strangers first (no header → first → api1, every time):
+#   for i in $(seq 1 6); do curl -s localhost:8080; done | cut -d' ' -f1 | grep -v x-forwarded | paste -sd' ' -
+#
+# Expected:
+#   api1 api1 api1 api1 api1 api1
+#
+# Probe — known customers (header → pinned, same homes as step 09):
+#   for i in 1 2 3; do curl -s -H "X-User-Id: alice" localhost:8080; done | cut -d' ' -f1 | grep -v x-forwarded | paste -sd' ' -
+#   for i in 1 2 3; do curl -s -H "X-User-Id: bob"   localhost:8080; done | cut -d' ' -f1 | grep -v x-forwarded | paste -sd' ' -
+#
+# Expected — each customer pinned to one backend:
+#   api2 api2 api2 api1 api1 api1
+#
+# Note the coincidence: bob's hash home IS the strangers' fallback —
+# api1 serves him by identity and everyone else by default.
+#
+# Then:
+#   make step s=11
+:80 {
+	reverse_proxy api1:3000 api2:3000 api3:3000 {
+		lb_policy header X-User-Id {
+			fallback first
+		}
+	}
+}
