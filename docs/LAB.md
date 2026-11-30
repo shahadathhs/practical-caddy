@@ -66,6 +66,30 @@ wins, in the order written; the bare `handle` at the end is the else
 branch. `handle_path` strips its prefix before anything inside it runs —
 that's why `{path}` reports `/abc` for `/strip/abc`.
 
+## Step 03 — reverse_proxy: the backends enter
+
+```bash
+make step s=3
+for i in $(seq 1 12); do curl -s localhost:8080; done
+```
+
+Expected:
+
+```
+api2 · handled 4 · busy 1
+x-forwarded-for: 192.168.65.1
+api1 · handled 5 · busy 1
+x-forwarded-for: 192.168.65.1
+…
+```
+
+What to notice: all three names appear with **no `lb_policy` at all** —
+random is the default (step 04 is about exactly that). The second line of
+every body is proof Caddy set X-Forwarded-For automatically: your curl's
+docker-network address, appended after stripping any value the client
+tried to spoof. nginx needs `proxy_set_header` for this; Caddy does it
+unless you say otherwise.
+
 ## How a step switch works
 
 `make step s=…` → `scripts/step.sh`:

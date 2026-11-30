@@ -1,0 +1,34 @@
+# STEP 03 — reverse_proxy: the backends enter the play
+#
+# api1–api3 have been running since `make up` — private network, no
+# published ports, exactly like a real backend fleet. This step is all
+# it takes to put them to work:
+#
+#   reverse_proxy api1:3000 api2:3000 api3:3000
+#
+# Three things to notice in the probe output:
+#
+#   1. all three names appear — with NO lb_policy directive at all.
+#      Caddy's default policy is random, not nginx's round-robin; step 04
+#      turns that surprise into the lesson
+#   2. every body has a second line, x-forwarded-for — Caddy sets it
+#      automatically and strips spoofed incoming values (nginx makes you
+#      opt in with proxy_set_header; Caddy makes you opt OUT)
+#   3. the "busy 1" counter — requests in flight, the raw material for
+#      least_conn in step 07
+#
+# Probe:
+#   for i in $(seq 1 12); do curl -s localhost:8080; done
+#
+# Expected (names and order vary — that is the point):
+#   api2 · handled 4 · busy 1
+#   x-forwarded-for: 192.168.65.1   ← your docker network's gateway
+#   api1 · handled 5 · busy 1
+#   x-forwarded-for: 192.168.65.1
+#   … all three names appear
+#
+# Then:
+#   make step s=4
+:80 {
+	reverse_proxy api1:3000 api2:3000 api3:3000
+}
