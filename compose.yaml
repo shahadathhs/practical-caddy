@@ -1,0 +1,63 @@
+# The entire lab: three identical backends behind one Caddy.
+#
+#   api1–api3 — plain Node backends (api/server.js, identity via the NAME
+#               env var). No ports published: from outside your machine
+#               only Caddy exists — like a real deployment, where backends
+#               live on a private network only the proxy can reach
+#               (docker's compose network plays that part here).
+#   caddy     — localhost:8080 → Caddy :80, Caddyfile bind-mounted live
+#               from ./conf.d (the whole directory, so `make step` can
+#               swap the file under it without restarting anything).
+#               127.0.0.1:2019 → Caddy's admin API, loopback only — the
+#               subject of act III (`caddy reload` is just a POST here).
+#               /data and /config are named volumes: certificates and
+#               on-disk state once act IV (automatic HTTPS) arrives.
+#
+# Two files are generated at runtime and never committed (gitignored):
+#   conf.d/Caddyfile      the active step — `make step s=steps/04-random.caddyfile`
+#   compose.override.yaml slow-backend experiments — `make slow api=api1 ms=2000`
+#
+# The image tag below is the single source of truth: `make
+# validate-steps` and CI read the caddy tag from this file, so dependabot
+# bumps can never drift from what validation actually checks. (Keep
+# version tags OUT of the comments — the tools grep for the first match.)
+x-backend: &backend
+  image: node:26-alpine
+  command: node /app/server.js
+  volumes:
+    - ./api:/app:ro
+
+services:
+  api1:
+    <<: *backend
+    environment:
+      NAME: api1
+
+  api2:
+    <<: *backend
+    environment:
+      NAME: api2
+
+  api3:
+    <<: *backend
+    environment:
+      NAME: api3
+
+  caddy:
+    image: caddy:2.11-alpine
+    ports:
+      - "8080:80"
+      - "127.0.0.1:2019:2019" # admin API (act III) — loopback only, never expose publicly
+    volumes:
+      - ./conf.d:/etc/caddy:ro
+      - ./public:/srv:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api1
+      - api2
+      - api3
+
+volumes:
+  caddy_data: # certificates and ACME account key (act IV)
+  caddy_config: # on-disk runtime state (act IV)

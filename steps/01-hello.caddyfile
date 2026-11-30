@@ -1,0 +1,33 @@
+# STEP 01 — Hello, Caddy: a site block, two routes, three directives
+#
+# The shape every step in this lab shares: one site block — ":80" is plain
+# HTTP on the container's port 80, the only door docker publishes
+# (localhost:8080 on your machine) — holding a handful of directives.
+#
+#   respond /hello "…"   an inline matcher + a one-line handler: match a
+#                         path, write a response, done
+#   root * /srv           where static files come from (compose mounts
+#                         ./public there); the * means "every request"
+#   file_server           serve those files
+#
+# No upstreams yet: api1–api3 are already running behind Caddy, but they
+# only enter the play at step 03. Two things to notice now:
+#   1. how little config this is — no server{} blocks, no listen
+#   2. directives have a fixed sort order (the "directive order") that
+#      Caddy applies for you — it starts to matter in step 02
+#
+# Probe:
+#   curl -s localhost:8080/hello
+#   curl -s localhost:8080/
+#
+# Expected:
+#   hello from caddy · step 01
+#   (then the static page from public/index.html)
+#
+# Then:
+#   make step s=2    # once steps/02-*.caddyfile exists — see docs/LAB.md
+:80 {
+	respond /hello "hello from caddy · step 01"
+	root * /srv
+	file_server
+}

@@ -1,0 +1,76 @@
+# LAB — the walkthrough
+
+Five acts, 25 steps. Each step is one self-contained Caddyfile in
+`steps/`; switch it live with `make step s=…`; every step's header
+comment carries its own probes and expected output. This file holds the
+map and the walkthroughs.
+
+## The map
+
+| Act                    | Steps | Topic                                                                                                                                                                                                         |
+| ---------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| I — the surface        | 01–03 | respond/file_server · matchers & handle · reverse_proxy + X-Forwarded-For                                                                                                                                     |
+| II — the balancing act | 04–15 | random default · round_robin · weighted · least_conn · random_choose · identity family (hash/cookie) · composable fallbacks · passive health · active health · retries · the hold pattern · dynamic upstreams |
+| III — the curtain      | 16–18 | `caddy adapt` (the JSON underneath) · the admin API · logs & metrics                                                                                                                                          |
+| IV — TLS               | 19–22 | `tls internal` + mTLS · real ACME locally (Pebble) · on-demand TLS · the fleet sharing one cert store                                                                                                         |
+| V — build your own     | 23–25 | xcaddy + caddy-ratelimit · caddy-l4 · `handle_response`                                                                                                                                                       |
+
+v1 ships acts I–II; the curtain and TLS land as v2, the builds as v3.
+The numbering above is fixed from day one — steps land in any order, the
+numbers never move.
+
+## Step 01 — hello, Caddy
+
+```bash
+make up                                # seeds conf.d/Caddyfile from step 01 and starts the stack
+curl -s localhost:8080/hello           # → hello from caddy · step 01
+curl -s localhost:8080/                # → the static page from public/index.html
+```
+
+Expected:
+
+```
+hello from caddy · step 01
+<!doctype html> …
+```
+
+What to notice:
+
+- how little config this is — no `server {}` blocks, no `listen`, no
+  user, no daemon directives
+- the site address `:80` means "plain HTTP on this port" — no automatic
+  HTTPS is attempted (that's act IV, on purpose)
+- directives have a fixed sort order Caddy applies for you; step 02 is
+  where you'll care
+
+Re-run the switch to feel the harness (validates first, then a
+zero-downtime reload via the admin API):
+
+```bash
+make step s=1
+```
+
+## How a step switch works
+
+`make step s=…` → `scripts/step.sh`:
+
+1. copy `steps/NN-*.caddyfile` over `conf.d/Caddyfile` (a backup is kept)
+2. `caddy validate` inside the running container — a rejected config
+   never reaches the server (rollback, previous step stays active)
+3. `caddy reload` — an HTTP POST to the admin API, no dropped connections
+
+The whole directory `conf.d/` is bind-mounted into the container as
+`/etc/caddy`, which is why swapping the file needs no restart.
+
+## The experiment knobs
+
+| Knob                    | Command                                                                                     | Used by steps  |
+| ----------------------- | ------------------------------------------------------------------------------------------- | -------------- |
+| slow a backend          | `make slow api=api1 ms=2000` (undo: `make normal api=api1`)                                 | 07, 11         |
+| sick / heal a backend   | `make sick api=api2` / `make heal api=api2`                                                 | 11, 12         |
+| kill / revive a backend | `make stop s=api2` / `make start s=api2`                                                    | 13, 14         |
+| watch who serves what   | `for i in $(seq 1 12); do curl -s localhost:8080; done \| cut -d' ' -f1 \| sort \| uniq -c` | most of act II |
+
+`make slow` recreates the container (counter restarts, sick state is
+lost); `make sick`/`heal` flip a marker file inside the running container
+(counter survives).
