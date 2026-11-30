@@ -92,9 +92,27 @@ services:
       default:
         ipv4_address: 172.18.0.53 # static: pebble's -dnsserver above
 
+  # ── The fleet (profile: fleet, step 22) ──
+  # A second proxy: same image, same steps (conf.d), SAME caddy_data
+  # volume — same internal CA root and the same issued certificates.
+  # One mint, N doors. Separate /config (per-instance runtime state).
+  caddy2:
+    image: caddy:2.11-alpine
+    profiles: [fleet]
+    ports:
+      - "8444:443" # the fleet's second TLS door
+    volumes:
+      - ./conf.d:/etc/caddy:ro
+      - ./public:/srv:ro
+      - ./acme:/acme:ro
+      - ./tls:/tls:ro
+      - caddy_data:/data # SHARED with caddy — one CA, one cert store
+      - caddy2_config:/config
+
 volumes:
-  caddy_data: # certificates and ACME account key (act IV)
+  caddy_data: # certificates and ACME account key (act IV) — shared by the fleet
   caddy_config: # on-disk runtime state (act IV)
+  caddy2_config: # the second proxy's own runtime state
 
 networks:
   default:

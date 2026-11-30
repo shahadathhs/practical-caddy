@@ -4,7 +4,7 @@
 
 **A proxy you can actually watch think.**
 
-Three backends. One Caddy. Twenty-one Caddyfiles you hot-swap while it runs —
+Three backends. One Caddy. Twenty-two Caddyfiles you hot-swap while it runs —
 routing, every load-balancing policy, passive **and** active health checks,
 retries, a redeploy nobody notices — live, in Docker Compose, under your own
 curls.
@@ -91,33 +91,34 @@ exact commands, Windows → WSL2).
 
 ## 🧪 Step gallery
 
-Twenty-one self-contained Caddyfiles in [`steps/`](steps/) — each one a
+Twenty-two self-contained Caddyfiles in [`steps/`](steps/) — each one a
 complete config with its probe commands and expected outcome in the
 header. Switch live; the running Caddy is never restarted.
 
-| #   | Step                       | `make step s=…` | What you'll see                                               |
-| --- | -------------------------- | --------------- | ------------------------------------------------------------- |
-| 01  | [Hello, Caddy][s1]         | `s=1`           | a site block, two routes — and the leading-slash gotcha       |
-| 02  | [Matchers & handle][s2]    | `s=2`           | path/header/expression matchers; `handle_path` strips         |
-| 03  | [reverse_proxy][s3]        | `s=3`           | the backends enter: all three serve, X-Forwarded-For set      |
-| 04  | [random][s4]               | `s=4`           | the default policy: dice-roll spread, different every run     |
-| 05  | [round_robin][s5]          | `s=5`           | the deterministic twin — identical sequence, every run        |
-| 06  | [weighted_round_robin][s6] | `s=6`           | `3 1 1` → runs of three (nginx interleaves; Caddy bursts)     |
-| 07  | [least_conn][s7]           | `s=7`           | slow api1: sustained load routes around it; bursts tie        |
-| 08  | [random_choose][s8]        | `s=8`           | two darts: idle fleet starves the middle backend (above)      |
-| 09  | [Identity family][s9]      | `s=9`           | same customer, same backend — and the hash doesn't do health  |
-| 10  | [Composable fallback][s10] | `s=10`          | pinned-by-header, strangers fall to `first` — five lines      |
-| 11  | [Passive health][s11]      | `s=11`          | one victim, then benching: dead, sick, and slow all caught    |
-| 12  | [Active health][s12]       | `s=12`          | zero victims — checks fire before any customer pays           |
-| 13  | [Retries][s13]             | `s=13`          | dial failures retry everything; clean 5xx never (default)     |
-| 14  | [Hold pattern][s14]        | `s=14`          | redeploy the ONLY backend: 25/25 × 200, one request held      |
-| 15  | [Dynamic upstreams][s15]   | `s=15`          | the pool follows DNS: scale 3 → three counters; scale 1 → one |
-| 16  | [caddy adapt][s16]         | `s=16`          | ten Caddyfile lines → 68 of JSON; route groups unmasked       |
-| 17  | [Admin API][s17]           | `s=17`          | the reload is a POST; 60/200s mid-swap; live config changes   |
-| 18  | [Logs & metrics][s18]      | `s=18`          | sick → the health gauge flips to 0; JSON access logs          |
-| 19  | [tls internal][s19]        | `s=19`          | Caddy is its own CA; --cacert verifies; mTLS variant          |
-| 20  | [Real ACME][s20]           | `s=20`          | Pebble issues over a real HTTP-01; two roots, two jobs        |
-| 21  | [On-demand TLS][s21]       | `s=21`          | certs minted at the handshake, gated by your own ask route    |
+| #   | Step                       | `make step s=…` | What you'll see                                                |
+| --- | -------------------------- | --------------- | -------------------------------------------------------------- |
+| 01  | [Hello, Caddy][s1]         | `s=1`           | a site block, two routes — and the leading-slash gotcha        |
+| 02  | [Matchers & handle][s2]    | `s=2`           | path/header/expression matchers; `handle_path` strips          |
+| 03  | [reverse_proxy][s3]        | `s=3`           | the backends enter: all three serve, X-Forwarded-For set       |
+| 04  | [random][s4]               | `s=4`           | the default policy: dice-roll spread, different every run      |
+| 05  | [round_robin][s5]          | `s=5`           | the deterministic twin — identical sequence, every run         |
+| 06  | [weighted_round_robin][s6] | `s=6`           | `3 1 1` → runs of three (nginx interleaves; Caddy bursts)      |
+| 07  | [least_conn][s7]           | `s=7`           | slow api1: sustained load routes around it; bursts tie         |
+| 08  | [random_choose][s8]        | `s=8`           | two darts: idle fleet starves the middle backend (above)       |
+| 09  | [Identity family][s9]      | `s=9`           | same customer, same backend — and the hash doesn't do health   |
+| 10  | [Composable fallback][s10] | `s=10`          | pinned-by-header, strangers fall to `first` — five lines       |
+| 11  | [Passive health][s11]      | `s=11`          | one victim, then benching: dead, sick, and slow all caught     |
+| 12  | [Active health][s12]       | `s=12`          | zero victims — checks fire before any customer pays            |
+| 13  | [Retries][s13]             | `s=13`          | dial failures retry everything; clean 5xx never (default)      |
+| 14  | [Hold pattern][s14]        | `s=14`          | redeploy the ONLY backend: 25/25 × 200, one request held       |
+| 15  | [Dynamic upstreams][s15]   | `s=15`          | the pool follows DNS: scale 3 → three counters; scale 1 → one  |
+| 16  | [caddy adapt][s16]         | `s=16`          | ten Caddyfile lines → 68 of JSON; route groups unmasked        |
+| 17  | [Admin API][s17]           | `s=17`          | the reload is a POST; 60/200s mid-swap; live config changes    |
+| 18  | [Logs & metrics][s18]      | `s=18`          | sick → the health gauge flips to 0; JSON access logs           |
+| 19  | [tls internal][s19]        | `s=19`          | Caddy is its own CA; --cacert verifies; mTLS variant           |
+| 20  | [Real ACME][s20]           | `s=20`          | Pebble issues over a real HTTP-01; two roots, two jobs         |
+| 21  | [On-demand TLS][s21]       | `s=21`          | certs minted at the handshake, gated by your own ask route     |
+| 22  | [The fleet][s22]           | `s=22`          | two proxies, one root, the SAME certificate (identical serial) |
 
 [s1]: steps/01-hello.caddyfile
 [s2]: steps/02-matchers.caddyfile
@@ -140,6 +141,7 @@ header. Switch live; the running Caddy is never restarted.
 [s19]: steps/19-internal-ca.caddyfile
 [s20]: steps/20-pebble.caddyfile
 [s21]: steps/21-on-demand.caddyfile
+[s22]: steps/22-fleet.caddyfile
 
 **The walkthrough with real captured output for every step is
 [docs/LAB.md](docs/LAB.md).**
@@ -215,7 +217,7 @@ practical-caddy/
 
 ## 🏆 Challenges
 
-After the twenty-one steps, three extensions (all against your own stack):
+After the twenty-two steps, three extensions (all against your own stack):
 
 1. **A fourth backend** — add `api4` (compose + step 09's config), keep
    the `header` policy, and count which customers switch homes when the

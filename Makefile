@@ -16,7 +16,7 @@ CADDY_IMAGE := $(shell grep -oE 'caddy:[0-9.]+-alpine' compose.yaml | head -1)
 # the backends' runtime — node --check runs in it, same trick
 NODE_IMAGE := $(shell grep -oE 'node:[0-9]+-alpine' compose.yaml | head -1)
 
-.PHONY: help setup install up down ps step reset boot stop start slow normal recreate sick heal logs fmt fmt-check check-js lint format format-check validate-steps check acme version
+.PHONY: help setup install up down ps step reset boot stop start slow normal recreate sick heal logs fmt fmt-check check-js lint format format-check validate-steps check acme fleet version
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / \
@@ -57,6 +57,9 @@ acme: ## Bring up the local ACME authority for step 20 (pebble + challtestsrv)
 	@echo "  api root          : acme/pebble.minica.pem — committed fixture (acme_ca_root)"
 	@echo "  issuance root     : tls/pebble-root.pem — for curl --cacert (ephemeral:"
 	@echo "                      regenerated at every pebble launch; refetch with make acme)"
+
+fleet: ## Bring up the second proxy sharing the cert store (step 22)
+	docker compose --profile fleet up -d
 
 reset: ## Reset the active config back to step 01 (hello, caddy)
 	./scripts/step.sh steps/01-hello.caddyfile

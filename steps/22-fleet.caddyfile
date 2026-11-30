@@ -1,0 +1,55 @@
+# STEP 22 — The fleet: one root, many proxies
+#
+# One Caddy was never the real topology — the real one is N of them,
+# behind one name, all serving the SAME certificates. The naive answer
+# (each instance issues its own) hammers the CA N times and hands you N
+# roots to trust. This step's answer: share the certificate STORE.
+#
+# Compose gains caddy2 (profile "fleet", `make fleet`): a second proxy,
+# same image, same steps (it reads the same conf.d), SAME caddy_data
+# volume — and therefore the same internal CA root, the same
+# intermediates, and the same already-issued certificates. One mint,
+# N doors.
+#
+# Activation (order matters — caddy2 reads conf.d at boot):
+#   make step s=22
+#   make fleet
+#
+# Probe — one root, two doors (extract the root once, as in step 19):
+#   docker compose exec caddy cat /data/caddy/pki/authorities/local/root.crt > /tmp/root.crt
+#   curl --cacert /tmp/root.crt https://localhost:8443
+#   curl --cacert /tmp/root.crt https://localhost:8444
+#
+# Expected — the SAME root verifies both proxies, both balance the
+# fleet:
+#   api1 · handled 2 · busy 1        ← caddy  (:8443)
+#   api3 · handled 1 · busy 1        ← caddy2 (:8444)
+#
+# Probe — literally the same certificate (compare serials):
+#   echo | openssl s_client -connect localhost:8443 -servername localhost 2>/dev/null | openssl x509 -noout -serial
+#   echo | openssl s_client -connect localhost:8444 -servername localhost 2>/dev/null | openssl x509 -noout -serial
+#
+# Expected — identical:
+#   serial=…
+#   serial=…
+#
+# Probe — proof the second proxy issued NOTHING:
+#   docker compose logs caddy2 2>&1 | grep -ci obtain || true
+#
+# Expected — zero: caddy2 found localhost's certificate sitting in the
+# shared store and served it. Compare with caddy's own history — it is
+# the one that minted.
+#
+# The honest caveat: file-storage sharing is fine for a lab (mostly
+# reads, one writer at a time), but a production fleet wants a storage
+# backend BUILT for concurrent instances — the Redis/S3 storage
+# modules, which are custom builds (act V, step 23's world) — or
+# on-demand issuance with the ask gate (step 21) deduplicating at the
+# edge.
+#
+# Then:
+#   make step s=23
+localhost {
+	tls internal
+	reverse_proxy api1:3000 api2:3000 api3:3000
+}

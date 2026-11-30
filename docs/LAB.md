@@ -457,6 +457,27 @@ reload); stranger.lab's handshake fails outright — no cert, none
 issued. The gate itself is one CEL expression on the query parameter:
 your policy, your route, your decision.
 
+## Step 22 — the fleet
+
+```bash
+make step s=22
+make fleet
+docker compose exec caddy cat /data/caddy/pki/authorities/local/root.crt > /tmp/root.crt
+curl --cacert /tmp/root.crt https://localhost:8443
+curl --cacert /tmp/root.crt https://localhost:8444
+echo | openssl s_client -connect localhost:8443 -servername localhost 2>/dev/null | openssl x509 -noout -serial
+echo | openssl s_client -connect localhost:8444 -servername localhost 2>/dev/null | openssl x509 -noout -serial
+docker compose logs caddy2 2>&1 | grep -ci obtain || true
+```
+
+Verified: one root verifies both doors; the two proxies serve
+**literally the same certificate** (identical serial
+`1C8755DE…`), and caddy2 issued **zero** — it found the shared
+`caddy_data` store and served what caddy had minted. The production
+caveat is in the step header: real fleets use storage backends built
+for concurrency (the Redis/S3 modules — custom builds, act V) or
+on-demand issuance (step 21) deduplicating at the edge.
+
 ## How a step switch works
 
 `make step s=…` → `scripts/step.sh`:
