@@ -4,7 +4,7 @@
 
 **A proxy you can actually watch think.**
 
-Three backends. One Caddy. Twenty-four Caddyfiles you hot-swap while it runs —
+Three backends. One Caddy. Twenty-five Caddyfiles you hot-swap while it runs —
 routing, every load-balancing policy, passive **and** active health checks,
 retries, a redeploy nobody notices — live, in Docker Compose, under your own
 curls.
@@ -91,7 +91,7 @@ exact commands, Windows → WSL2).
 
 ## 🧪 Step gallery
 
-Twenty-four self-contained Caddyfiles in [`steps/`](steps/) — each one a
+Twenty-five self-contained Caddyfiles in [`steps/`](steps/) — each one a
 complete config with its probe commands and expected outcome in the
 header. Switch live; the running Caddy is never restarted.
 
@@ -121,6 +121,7 @@ header. Switch live; the running Caddy is never restarted.
 | 22  | [The fleet][s22]           | `s=22`          | two proxies, one root, the SAME certificate (identical serial) |
 | 23  | [xcaddy][s23]              | `make custom`   | 5 × 200, 25 × 429 — rate limiting you compiled in yourself     |
 | 24  | [caddy-l4][s24]            | `make l4`       | bytes routed by sniffed path — no HTTP ever parsed             |
+| 25  | [handle_response][s25]     | `s=25`          | sick backends answer with your maintenance page, not raw 5xx   |
 
 [s1]: steps/01-hello.caddyfile
 [s2]: steps/02-matchers.caddyfile
@@ -146,6 +147,7 @@ header. Switch live; the running Caddy is never restarted.
 [s22]: steps/22-fleet.caddyfile
 [s23]: steps/23-ratelimit.caddyfile
 [s24]: steps/24-l4.caddyfile
+[s25]: steps/25-handle-response.caddyfile
 
 **The walkthrough with real captured output for every step is
 [docs/LAB.md](docs/LAB.md).**
@@ -221,7 +223,7 @@ practical-caddy/
 
 ## 🏆 Challenges
 
-After the twenty-four steps, three extensions (all against your own stack):
+After the twenty-five steps, three extensions (all against your own stack):
 
 1. **A fourth backend** — add `api4` (compose + step 09's config), keep
    the `header` policy, and count which customers switch homes when the

@@ -1,0 +1,58 @@
+# STEP 25 — handle_response: the maintenance page, earned
+#
+# The last step. Every failure mode in this lab reached the customer
+# as a raw 5xx — bob's 502, the sick backend's 503. Real fleets turn
+# those into WORDS. reverse_proxy can intercept its own backends'
+# responses — a response matcher picks which ones, and a
+# handle_response route replaces them:
+#
+#   @unhealthy status 5xx     a RESPONSE matcher — it sees what the
+#                             backend ANSWERED (not the request)
+#   handle_response @unhealthy
+#       respond … 503         the replacement: your words, your status
+#
+# The nginx sibling has the same finale (proxy_intercept_errors +
+# error_page) — here it is one block inside the proxy.
+#
+# Probe — healthy fleet first:
+#   make step s=25
+#   for i in 1 2 3; do curl -s localhost:8080; done | head -1
+#
+# Expected:
+#   api1 · handled 1 · busy 1
+#
+# Probe — break one backend (503 on every path, step 11's knob):
+#   make sick api=api2
+#   for i in $(seq 1 12); do curl -s localhost:8080; done | sort | uniq -c
+#   make heal api=api2
+#
+# Expected — whoever random sends to api2 gets the page, the rest get
+# their backend; a fleet's failure, wearing your words:
+#        4 api1 · handled 2 · busy 1
+#        5 the fleet is having a moment — try again shortly
+#        3 api3 · handled 1 · busy 1
+#
+# Probe — the codes stay honest (it is still a 503, just a better one):
+#   make sick api=api2
+#   for i in $(seq 1 12); do curl -s -o /dev/null -w '%{http_code} ' localhost:8080; done; echo
+#   make heal api=api2
+#
+# Expected — 200s and 503s, no raw backend bodies on the failures:
+#   200 503 200 200 503 …
+#
+# The boundary worth knowing (try it): a backend that is DEAD (make
+# stop) answers with the proxy's own 502 — that is an ERROR, not a
+# backend response, and it belongs to handle_errors, not
+# handle_response. Sick answers; dead errors. Two different tools.
+#
+# Act V ends here. The lab is complete: 25 steps, five acts, one
+# binary — from a four-line Caddyfile to a proxy you compiled
+# yourself.
+:80 {
+	reverse_proxy api1:3000 api2:3000 api3:3000 {
+		@unhealthy status 5xx
+		handle_response @unhealthy {
+			respond "the fleet is having a moment — try again shortly" 503
+		}
+	}
+}

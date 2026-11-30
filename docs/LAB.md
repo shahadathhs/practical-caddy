@@ -514,6 +514,28 @@ uninspected. The production pattern (in the step header) is the same
 shape with `tls sni` — encrypted passthrough routing, one listener,
 many protocols.
 
+## Step 25 — handle_response: the maintenance page
+
+```bash
+make step s=25
+make sick api=api2
+for i in $(seq 1 12); do curl -s -o /dev/null -w '%{http_code} ' localhost:8080; done; echo
+make heal api=api2
+```
+
+Verified: `200 200 503 200 503 …` — requests the random policy sent to
+the sick backend get the maintenance page INSTEAD of the raw 503
+("the fleet is having a moment — try again shortly"), the rest get
+their backends, and the failure status stays an honest 503. The
+boundary, verified too: a DEAD backend's 502 is the proxy's own error,
+not a backend answer — `handle_response` rightly ignores it (that is
+`handle_errors`' job). Sick answers; dead errors: two different tools.
+
+---
+
+The lab is complete: 25 steps, five acts, one binary — from a
+four-line Caddyfile to a proxy you compiled yourself.
+
 ## How a step switch works
 
 `make step s=…` → `scripts/step.sh`:
