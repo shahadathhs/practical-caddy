@@ -60,10 +60,11 @@ make check                              # lint + validate all step Caddyfiles
 - Caddyfiles use **tab indentation** (caddy fmt style) and are
   hand-formatted (prettier ignores them); everything else (js/yaml/md/json)
   is prettier-formatted (semi, double quotes, width 100). Linting: oxlint,
-  `correctness` as errors.
-- Git hooks (husky): pre-commit runs lint-staged (oxlint --fix + prettier on
-  staged files); commit-msg runs commitlint. Conventional commit style is
-  **enforced** (`feat:`, `fix:`, `chore:`, `docs:` …).
+  `correctness` as errors. Host tooling is lint/format only — the lab
+  itself runs entirely in Docker, and `make validate-steps` needs nothing
+  but Docker.
+- Conventional commit style is preferred (`feat:`, `fix:`, `chore:`,
+  `docs:` …), and commits are kept short.
 - Docs live in `docs/`, not the repo root.
 - Never commit unless explicitly asked.
 
