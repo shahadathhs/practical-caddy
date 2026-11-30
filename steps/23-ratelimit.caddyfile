@@ -1,0 +1,52 @@
+# MODULES: caddy-ratelimit — needs the custom build: make xcaddy
+#
+# STEP 23 — xcaddy: the server is a build, not a product
+#
+# The nginx lab ends its tour with rate limiting — a directive nginx
+# has shipped forever. Stock Caddy has NOTHING like it: no
+# rate_limit, no token bucket, nothing. Not because the feature is
+# impossible — because Caddy is a BUILD: you compile the server from
+# modules, and rate limiting is one, living in its own repository
+# (github.com/mholt/caddy-ratelimit).
+#
+#   make xcaddy      builds practical-caddy/caddy-custom: the official
+#                    caddy:2.11-alpine image with a binary you composed
+#                    — xcaddy pulled the module, compiled it in
+#   make custom      runs THIS file on it, door :8085 (the stock caddy
+#                    keeps running the rest of the lab, untouched)
+#
+# The zone is the whole lesson — nginx's step 07 in one block:
+#   key {remote_host}    one bucket per client (all your curls share
+#                        docker's gateway IP → one bucket, clean counts)
+#   window 1s            the bucket refills this often
+#   events 5             …with this many tokens
+#
+# This step does NOT go through `make step` — the stock caddy rejects
+# the directive (that is the point); the `# MODULES:` line above also
+# tells `make validate-steps` to skip it: it validates on the build
+# that can run it.
+#
+# Build once, then probe (30 parallel requests, one bucket, 5 tokens):
+#   make xcaddy
+#   make custom
+#   sleep 1
+#   seq 1 30 | xargs -P 10 -I{} curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8085 | sort | uniq -c
+#
+# Expected — the first five pass, the rest are refused; the arithmetic
+# matches the config to the request (nginx's sibling lab: 11 pass,
+# 19 rejected — same story, different engine):
+#        5 200
+#       25 429
+#
+# Then:
+#   make step s=24
+:80 {
+	rate_limit {
+		zone per_ip {
+			key {remote_host}
+			window 1s
+			events 5
+		}
+	}
+	reverse_proxy api1:3000 api2:3000 api3:3000
+}

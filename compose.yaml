@@ -109,6 +109,35 @@ services:
       - caddy_data:/data # SHARED with caddy — one CA, one cert store
       - caddy2_config:/config
 
+  # ── The custom build (profile: xcaddy / l4, steps 23–24) ──
+  # Runs the steps whose directives don't exist in stock Caddy —
+  # rate limiting (step 23) and layer-4 routing (step 24) are compiled
+  # in by `make xcaddy`. Each mounts its own step file; the stock
+  # caddy keeps running the rest of the lab untouched.
+  custom:
+    image: practical-caddy/caddy-custom
+    profiles: [xcaddy]
+    ports:
+      - "8085:80" # the rate-limited door (step 23)
+    volumes:
+      - ./steps/23-ratelimit.caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - api1
+      - api2
+      - api3
+
+  l4:
+    image: practical-caddy/caddy-custom
+    profiles: [l4]
+    ports:
+      - "8086:8086" # the layer-4 door (step 24)
+    volumes:
+      - ./steps/24-l4.caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - api1
+      - api2
+      - api3
+
 volumes:
   caddy_data: # certificates and ACME account key (act IV) — shared by the fleet
   caddy_config: # on-disk runtime state (act IV)

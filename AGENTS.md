@@ -44,7 +44,12 @@ make check                              # lint + validate all step Caddyfiles
   day one); step headers explain the directives, the probe commands, and
   the expected outcome. Shipping a step touches THREE places: the step
   file, its `docs/LAB.md` walkthrough, and its row (and count) in
-  README's step gallery — otherwise the README goes stale.
+  README's step gallery — otherwise the README goes stale. Steps whose
+  directives need custom modules (23: rate limiting, 24: layer-4) carry
+  a `# MODULES:` header line: `make validate-steps` skips them — they
+  validate and run only on the custom build (`make xcaddy` →
+  `practical-caddy/caddy-custom`), which compose runs as the
+  `custom`/`l4` profile services.
 - `api/server.js` stays **dependency-free plain Node** — backends run in
   `node:26-alpine` with no npm install. Configuration via env (`NAME`,
   `DELAY_MS`), never by copying the file three times. `make sick` breaks a

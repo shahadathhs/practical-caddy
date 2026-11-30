@@ -478,6 +478,23 @@ caveat is in the step header: real fleets use storage backends built
 for concurrency (the Redis/S3 modules — custom builds, act V) or
 on-demand issuance (step 21) deduplicating at the edge.
 
+## Step 23 — xcaddy: the server is a build
+
+```bash
+make xcaddy          # first build: a few minutes
+make custom          # step 23's door: :8085
+seq 1 30 | xargs -P 10 -I{} curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8085 | sort | uniq -c
+```
+
+Verified: **5 × 200, 25 × 429** — the arithmetic of `window 1s /
+events 5 / one bucket` to the request (nginx's sibling lab tells the
+same story: 11 pass, 19 rejected). Stock Caddy has no rate limiting at
+all — it is a module (github.com/mholt/caddy-ratelimit), compiled in
+by xcaddy; `make xcaddy` builds the official image with your own
+binary swapped in. The `# MODULES:` header line opts this step out of
+`make validate-steps` — the stock binary rejects the directive, which
+is the point; it validates on the build that can run it.
+
 ## How a step switch works
 
 `make step s=…` → `scripts/step.sh`:

@@ -16,7 +16,7 @@ CADDY_IMAGE := $(shell grep -oE 'caddy:[0-9.]+-alpine' compose.yaml | head -1)
 # the backends' runtime — node --check runs in it, same trick
 NODE_IMAGE := $(shell grep -oE 'node:[0-9]+-alpine' compose.yaml | head -1)
 
-.PHONY: help setup install up down ps step reset boot stop start slow normal recreate sick heal logs fmt fmt-check check-js lint format format-check validate-steps check acme fleet version
+.PHONY: help setup install up down ps step reset boot stop start slow normal recreate sick heal logs fmt fmt-check check-js lint format format-check validate-steps check acme fleet xcaddy custom l4 version
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / \
@@ -60,6 +60,15 @@ acme: ## Bring up the local ACME authority for step 20 (pebble + challtestsrv)
 
 fleet: ## Bring up the second proxy sharing the cert store (step 22)
 	docker compose --profile fleet up -d
+
+xcaddy: ## Build the custom Caddy (rate limiting + layer 4 — steps 23–24)
+	@./scripts/xcaddy.sh
+
+custom: ## Run step 23 (rate limiting) on the custom build, door :8085
+	docker compose --profile xcaddy up -d
+
+l4: ## Run step 24 (layer-4 routing) on the custom build, door :8086
+	docker compose --profile l4 up -d
 
 reset: ## Reset the active config back to step 01 (hello, caddy)
 	./scripts/step.sh steps/01-hello.caddyfile
@@ -125,6 +134,7 @@ format-check: ## Prettier check without writing (docs and config)
 
 validate-steps: ## Validate every step Caddyfile with caddy validate (needs Docker)
 	@for f in steps/*.caddyfile; do \
+	  if grep -q '^# MODULES:' "$$f"; then echo "  ○ $$f (custom build — make xcaddy)"; continue; fi; \
 	  docker run --rm -v "$(CURDIR)":/src -v "$(CURDIR)/acme":/acme:ro -w /src \
 	    $(CADDY_IMAGE) caddy validate --config "$$f" --adapter caddyfile >/dev/null 2>&1 \
 	    || { echo "  ✗ invalid: $$f"; exit 1; }; \
