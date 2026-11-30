@@ -51,8 +51,13 @@ if ! docker compose exec -T caddy caddy validate \
 fi
 rm -f "$backup"
 
-docker compose exec -T caddy caddy reload \
-  --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
+if ! docker compose exec -T caddy caddy reload \
+  --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1; then
+  printf "  ${RED}✗${NC} the reload was rejected (403) — the running server kept its config\n" >&2
+  printf "    ${DIM}→ the new config IS in place in conf.d — finish the switch with: make boot\n" >&2
+  printf "    ${DIM}→ reloads cannot change the admin endpoint (steps 17–18); a restart can${NC}\n" >&2
+  exit 1
+fi
 # reload returns once the new config is live — one beat to settle before probing
 sleep 1
 

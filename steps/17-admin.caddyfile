@@ -1,0 +1,89 @@
+# STEP 17 — The admin API: the control plane you've been using all along
+#
+# Every `make step` so far ended in a reload — and a reload is not a
+# signal, not a file-watch, not magic: it is an HTTP POST to Caddy's
+# admin API. You have been driving the server over REST this whole time.
+#
+#   GET  /config/    the RUNNING config as JSON — live state, not the file
+#   POST /load       atomically REPLACE it: in-flight requests finish on
+#                    the old config, new ones get the new one — zero drops
+#   GET  /metrics    Prometheus metrics — step 18's subject
+#
+# Activating this step is its own lesson. Two walls stand in the way,
+# both deliberate:
+#
+#   1. the admin endpoint binds CONTAINER-localhost, so docker's port
+#      proxy (it dials the container's network IP, not its loopback)
+#      cannot reach it. The `admin :2019` global option below widens
+#      the listener.
+#   2. `make step s=17` then fails with HTTP 403 — "host not allowed":
+#      Caddy refuses to let a POST open its own admin endpoint to the
+#      network. The origins list is the seatbelt (who may talk to
+#      :2019), but the listener itself is BOOT-TIME state. The harness
+#      leaves the config in place; finish with a restart:
+#
+#   make step s=17            # validate ✓, reload → 403 (the lesson)
+#   make boot                 # restart caddy on the active config
+#
+# Leaving this step needs the same dance (`make step s=5 && make boot`)
+# — or no restart at all, because you can drive the API yourself:
+# that is what the rest of this step does.
+#
+# The host-side binding in compose.yaml is 127.0.0.1 loopback-only.
+#
+# Probe — read the running state:
+#   curl -s localhost:2019/config/ | head -30
+#
+# Probe — the reload, unmasked (adapt the active file, POST it back):
+#   docker compose exec caddy caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile > /tmp/lab.json
+#   curl -s -X POST localhost:2019/load -H "Content-Type: application/json" --data-binary @/tmp/lab.json
+#
+# Probe — zero drops, proven (60 requests; the POST lands mid-stream):
+#   ( for i in $(seq 1 60); do curl -s -o /dev/null -w "%{http_code}\n" localhost:8080; done > /tmp/codes.txt ) &
+#   sleep 0.3
+#   curl -s -X POST localhost:2019/load -H "Content-Type: application/json" --data-binary @/tmp/lab.json
+#   wait
+#   sort /tmp/codes.txt | uniq -c
+#
+# Expected — every request a 200; the atomic swap is invisible:
+#      60 200
+#
+# Probe — /load accepts ANY valid config JSON, so change the server
+# live — no file, no reload command, just a POST:
+#   cat > /tmp/variant.caddyfile <<'EOF'
+#   {
+#   	admin :2019 {
+#   		origins 127.0.0.1 localhost 172.18.0.0/16
+#   	}
+#   }
+#
+#   :80 {
+#   	respond /ping "reloaded via a POST"
+#   	reverse_proxy api1:3000 api2:3000 api3:3000
+#   }
+#   EOF
+#   docker compose exec -T caddy caddy adapt --config - --adapter caddyfile < /tmp/variant.caddyfile > /tmp/variant.json
+#   curl -s -X POST localhost:2019/load -H "Content-Type: application/json" --data-binary @/tmp/variant.json
+#   curl -s localhost:8080/ping
+#
+# Expected:
+#   reloaded via a POST
+# (restore the step config with the first probe's POST of /tmp/lab.json)
+#
+# Security note: whoever reaches :2019 owns the server — full config
+# replacement over plain HTTP, as the variant probe just proved. The
+# origins list is Caddy's seatbelt, the compose binding keeps the host
+# side on 127.0.0.1, and the production docs are blunt: keep the admin
+# endpoint private, or turn it off entirely.
+#
+# Then:
+#   make step s=18
+{
+	admin :2019 {
+		origins 127.0.0.1 localhost 172.18.0.0/16
+	}
+}
+
+:80 {
+	reverse_proxy api1:3000 api2:3000 api3:3000
+}

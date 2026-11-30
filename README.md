@@ -4,7 +4,7 @@
 
 **A proxy you can actually watch think.**
 
-Three backends. One Caddy. Sixteen Caddyfiles you hot-swap while it runs —
+Three backends. One Caddy. Seventeen Caddyfiles you hot-swap while it runs —
 routing, every load-balancing policy, passive **and** active health checks,
 retries, a redeploy nobody notices — live, in Docker Compose, under your own
 curls.
@@ -91,7 +91,7 @@ exact commands, Windows → WSL2).
 
 ## 🧪 Step gallery
 
-Sixteen self-contained Caddyfiles in [`steps/`](steps/) — each one a
+Seventeen self-contained Caddyfiles in [`steps/`](steps/) — each one a
 complete config with its probe commands and expected outcome in the
 header. Switch live; the running Caddy is never restarted.
 
@@ -113,6 +113,7 @@ header. Switch live; the running Caddy is never restarted.
 | 14  | [Hold pattern][s14]        | `s=14`          | redeploy the ONLY backend: 25/25 × 200, one request held      |
 | 15  | [Dynamic upstreams][s15]   | `s=15`          | the pool follows DNS: scale 3 → three counters; scale 1 → one |
 | 16  | [caddy adapt][s16]         | `s=16`          | ten Caddyfile lines → 68 of JSON; route groups unmasked       |
+| 17  | [Admin API][s17]           | `s=17`          | the reload is a POST; 60/200s mid-swap; live config changes   |
 
 [s1]: steps/01-hello.caddyfile
 [s2]: steps/02-matchers.caddyfile
@@ -130,6 +131,7 @@ header. Switch live; the running Caddy is never restarted.
 [s14]: steps/14-hold.caddyfile
 [s15]: steps/15-dynamic.caddyfile
 [s16]: steps/16-adapt.caddyfile
+[s17]: steps/17-admin.caddyfile
 
 **The walkthrough with real captured output for every step is
 [docs/LAB.md](docs/LAB.md).**
@@ -174,6 +176,7 @@ step 01 from scratch.
 | `make slow api=… ms=…`      | artificial backend delay (`make normal` undoes)    |
 | `make sick` / `make heal`   | break a backend (every path 503) / fix it          |
 | `make recreate s=api1`      | force-recreate one backend (the hold demo)         |
+| `make boot`                 | finish a step switch that changes the admin port   |
 | `make logs s=caddy`         | tail a service's logs                              |
 | `make fmt`                  | `caddy fmt` — Caddy's own formatter, every step    |
 | `make lint` / `make format` | prettier (docs + config; Caddyfiles use caddy fmt) |
@@ -204,7 +207,7 @@ practical-caddy/
 
 ## 🏆 Challenges
 
-After the sixteen steps, three extensions (all against your own stack):
+After the seventeen steps, three extensions (all against your own stack):
 
 1. **A fourth backend** — add `api4` (compose + step 09's config), keep
    the `header` policy, and count which customers switch homes when the

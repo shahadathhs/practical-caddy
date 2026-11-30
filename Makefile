@@ -47,6 +47,9 @@ step: ## Switch the active step: make step s=steps/04-random.caddyfile (or s=4)
 	@test -n "$(s)" || { echo 'Usage: make step s=steps/04-random.caddyfile  (or just s=4)'; exit 1; }
 	./scripts/step.sh "$(s)"
 
+boot: ## Finish a step switch that changes the admin endpoint (restart caddy on the active config)
+	docker compose restart caddy
+
 reset: ## Reset the active config back to step 01 (hello, caddy)
 	./scripts/step.sh steps/01-hello.caddyfile
 

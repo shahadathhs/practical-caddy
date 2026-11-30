@@ -335,6 +335,37 @@ from step 02 was a route group all along. The final command prints
 "Valid configuration" **without an adapter** — the JSON stands alone;
 the Caddyfile is for humans, this is what the machine runs.
 
+## Step 17 — the admin API
+
+```bash
+make step s=17        # 403 — reloads cannot open the admin endpoint
+make boot             # finish the switch: restart caddy on it
+curl -s localhost:2019/config/ | head -30
+```
+
+Expected: the `make step` refusal IS the first lesson — HTTP 403 "host
+not allowed": Caddy refuses to let a POST open its own control plane to
+the network, so admin-endpoint changes are boot-time state. `make boot`
+completes the switch. Then: the running config as JSON, from your own
+curl.
+
+The reload unmasked, and the zero-drop proof:
+
+```bash
+docker compose exec caddy caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile > /tmp/lab.json
+( for i in $(seq 1 60); do curl -s -o /dev/null -w "%{http_code}\n" localhost:8080; done > /tmp/codes.txt ) &
+sleep 0.3
+curl -s -X POST localhost:2019/load -H "Content-Type: application/json" --data-binary @/tmp/lab.json
+wait; sort /tmp/codes.txt | uniq -c
+```
+
+Verified result: the POST lands mid-stream and **60/60 requests return
+200** — the atomic swap is invisible to customers. POST the variant
+from the step header and `/ping` appears on the live server with no
+file and no reload command — full config replacement over plain HTTP,
+which is also the security warning. Leaving this step:
+`make step s=… && make boot`.
+
 ## How a step switch works
 
 `make step s=…` → `scripts/step.sh`:
