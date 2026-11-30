@@ -1,0 +1,60 @@
+# STEP 13 — Retries, done right: what is safe to repeat?
+#
+# Health checks (11, 12) protect request #2 onward. Retries protect
+# request #1: a request that meets a dead backend is immediately
+# re-rolled onto another one. But "repeat this request" is only safe if
+# the request never landed — and Caddy's defaults draw that line more
+# carefully than you might expect.
+#
+#   lb_retries 2          attempts per request, in addition to the first
+#   lb_try_duration 5s    give up after this long (takes precedence over
+#                         the count)
+#   lb_retry_match        WHO may be retried after a failed round trip —
+#                         the default is GET only (see experiment 2)
+#
+# Experiment 1 — a backend DIES. A connection that never opened is
+# provably safe to repeat, so dial failures are retried for EVERY
+# method, no questions asked:
+#   make stop s=api3
+#   for i in $(seq 1 12); do curl -s -o /dev/null -w '%{http_code} ' localhost:8080; done; echo
+#   for i in $(seq 1 12); do curl -s -X POST -o /dev/null -w '%{http_code} ' localhost:8080; done; echo
+#   make start s=api3
+#
+# Expected — GETs and POSTs both survive:
+#   200 200 200 200 200 200 200 200 200 200 200 200
+#
+# Honest footnote: retries RE-ROLL the selection dice. The default
+# policy is random, so a retried request can land on the dead backend
+# again; after the attempts run out you see a 502 (rare — one POST in
+# twelve hit it while writing this step). Health checks and retries
+# compose: a benched backend is not on the dice at all.
+#
+# Experiment 2 — a backend goes SICK (503 on every path). A clean 5xx
+# is not a failure — it is an ANSWER, and repeating a request the app
+# may already have acted on is how double-charges happen. So: no retry,
+# even for GETs, unless you opt in:
+#   make sick api=api2
+#   for i in $(seq 1 12); do curl -s -o /dev/null -w '%{http_code} ' localhost:8080; done; echo
+#   make heal api=api2
+#
+# Expected — roughly a third are 503: whoever random sends to api2 pays
+# (counts vary):
+#   200 503 200 503 200 200 200 200 503 200 503 503
+#
+# The opt-in (try it): teach the proxy which answers count as failures.
+# Backticks, because the expression contains spaces and brackets:
+#   lb_retry_match expression `{rp.status_code} in [502, 503, 504]`
+# Add that line and experiment 2 returns twelve 200s — the 503s are
+# discarded and re-rolled. It retries POSTs too (the expression has no
+# method gate), so if your POSTs are not idempotent, write the gate
+# yourself:
+#   lb_retry_match expression `{rp.status_code} in [502, 503, 504] && {method} == "GET"`
+#
+# Then:
+#   make step s=14
+:80 {
+	reverse_proxy api1:3000 api2:3000 api3:3000 {
+		lb_retries 2
+		lb_try_duration 5s
+	}
+}

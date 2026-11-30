@@ -263,6 +263,27 @@ re-admit it and the rotation evens out. nginx open source has no
 equivalent — active checks are the nginx-Plus sales pitch, four lines
 in Caddy.
 
+## Step 13 — retries, done right
+
+```bash
+make step s=13
+make stop s=api3
+for i in $(seq 1 12); do curl -s -o /dev/null -w '%{http_code} ' localhost:8080; done; echo
+make start s=api3
+make sick api=api2
+for i in $(seq 1 12); do curl -s -o /dev/null -w '%{http_code} ' localhost:8080; done; echo
+make heal api=api2
+```
+
+Expected: a dead backend costs **zero failures** — dial failures are
+safe to repeat, so every method gets retried (rare footnote: random can
+re-roll onto the dead backend until attempts run out). A sick backend
+costs a third of the requests 503s — a clean 5xx is an answer, not a
+failure, and repeating a request the app may have acted on is your
+double-charge. The opt-in is `lb_retry_match expression
+\`{rp.status_code} in [502, 503, 504]\``— which retries POSTs too,
+unless you add`&& {method} == "GET"` yourself.
+
 ## How a step switch works
 
 `make step s=…` → `scripts/step.sh`:
