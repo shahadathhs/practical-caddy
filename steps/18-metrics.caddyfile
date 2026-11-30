@@ -1,0 +1,77 @@
+# STEP 18 — Logs and metrics: the lab, observable
+#
+# Act III ends where operations begins: what happened, how fast, who
+# answered — and whether the fleet is healthy, as a NUMBER. Three
+# pieces, one step:
+#
+#   log              the access log — every request as a STRUCTURED
+#                    JSON event (Caddy's default; nothing to parse, no
+#                    format archaeology): method, uri, status,
+#                    duration, size — everything about the request
+#                    side. Who SERVED it stays where act II put it:
+#                    the response bodies and the health gauge
+#   metrics /metrics the Prometheus registry, served ON the site — the
+#                    standard production pattern: Prometheus scrapes
+#                    your endpoint; the admin API stays private
+#   health_uri       active checks (step 12 again) — feeding one metric
+#                    that makes the whole act II observable:
+#                    caddy_reverse_proxy_upstreams_healthy
+#
+# One gotcha this step ate on purpose: `metrics` with NO path serves
+# the registry at EVERY path — it swallowed the reverse_proxy entirely
+# (every curl got a Prometheus page). The path matcher is not optional
+# decoration; it is what keeps the site a site.
+#
+# Probe — behavior first (this is a normal reload step: make step s=18):
+#   curl -s localhost:8080 | head -1
+#   curl -s localhost:8080/metrics | grep upstreams_healthy
+#
+# Expected — traffic proxies, the fleet reports healthy:
+#   api1 · handled 12 · busy 1
+#   caddy_reverse_proxy_upstreams_healthy{upstream="api1:3000"} 1
+#   caddy_reverse_proxy_upstreams_healthy{upstream="api2:3000"} 1
+#   caddy_reverse_proxy_upstreams_healthy{upstream="api3:3000"} 1
+#
+# Probe — the fleet's health as a gauge (checks run every 3s; give the
+# checker a beat — sleep 10 is two-plus intervals):
+#   make sick api=api2
+#   sleep 10
+#   curl -s localhost:8080/metrics | grep 'upstreams_healthy{upstream="api2'
+#   make heal api=api2
+#   sleep 10
+#   curl -s localhost:8080/metrics | grep 'upstreams_healthy{upstream="api2'
+#
+# Expected — step 12's lesson, as a number a dashboard can graph:
+#   caddy_reverse_proxy_upstreams_healthy{upstream="api2:3000"} 0
+#   …after heal…
+#   caddy_reverse_proxy_upstreams_healthy{upstream="api2:3000"} 1
+# The checker narrates itself in the logs, one line per check:
+#   docker compose logs caddy | grep health_checker | tail -3
+#   …"status code out of tolerances","status_code":503,"host":"api2:3000"
+#   …"host is up","host":"api2:3000"
+#
+# Probe — the access log: make traffic, then read it:
+#   for i in 1 2 3; do curl -s -o /dev/null localhost:8080; done
+#   docker compose logs caddy --tail=3 | tail -3
+#
+# Expected — one JSON event per request, readable end to end: method,
+# uri, status, duration, size, response headers:
+#   {"level":"info","ts":…,"logger":"http.log.access","msg":"handled request",
+#    "request":{"remote_ip":"192.168.65.1","method":"GET","host":"localhost:8080","uri":"/",…},
+#    "duration":0.0027,"status":200,…}
+#
+# The rest of the registry (~45 families): go_* runtime, process_*,
+# caddy_admin_http_requests_total (your step-17 POSTs are in there),
+# caddy_config_last_reload_success_* — worth a browse:
+#   curl -s localhost:8080/metrics | grep '^# HELP caddy'
+#
+# Then:
+#   act IV begins — TLS. make step s=19
+:80 {
+	log
+	metrics /metrics
+	reverse_proxy api1:3000 api2:3000 api3:3000 {
+		health_uri /health
+		health_interval 3s
+	}
+}

@@ -366,6 +366,31 @@ file and no reload command — full config replacement over plain HTTP,
 which is also the security warning. Leaving this step:
 `make step s=… && make boot`.
 
+## Step 18 — logs and metrics
+
+```bash
+make step s=18
+curl -s localhost:8080/metrics | grep upstreams_healthy
+make sick api=api2 && sleep 10
+curl -s localhost:8080/metrics | grep 'upstream="api2'
+make heal api=api2 && sleep 10
+for i in 1 2 3; do curl -s -o /dev/null localhost:8080; done
+docker compose logs caddy --tail=2
+```
+
+Verified: traffic proxies; `/metrics` served **on the site** (the
+standard Prometheus pattern — no admin dance, a plain reload step);
+`make sick` flips `caddy_reverse_proxy_upstreams_healthy{upstream="api2:3000"}`
+to **0** within two check intervals, heal returns it to 1 — and the
+checker narrates itself in the logs ("status code out of tolerances" →
+"host is up"). The access log: one structured JSON event per request.
+
+Two gotchas the step teaches from its own drafting: a bare `metrics`
+directive serves the registry at EVERY path (the reverse_proxy
+vanished behind it until a path matcher was added), and the access log
+records the request side only — who served it stays in the bodies and
+the gauge.
+
 ## How a step switch works
 
 `make step s=…` → `scripts/step.sh`:
