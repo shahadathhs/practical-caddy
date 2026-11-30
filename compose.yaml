@@ -55,7 +55,8 @@ services:
     volumes:
       - ./conf.d:/etc/caddy:ro
       - ./public:/srv:ro
-      - ./tls:/tls:ro # client CA (mTLS, step 19) + pebble's root (step 20) — generated, gitignored
+      - ./acme:/acme:ro # pebble's public test root (committed fixture, step 20)
+      - ./tls:/tls:ro # client CA (mTLS, step 19) + pebble's ephemeral root (step 20) — generated, gitignored
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

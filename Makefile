@@ -52,12 +52,11 @@ boot: ## Finish a step switch that changes the admin endpoint (restart caddy on 
 
 acme: ## Bring up the local ACME authority for step 20 (pebble + challtestsrv)
 	docker compose --profile acme up -d
-	docker compose cp pebble:/test/certs/pebble.minica.pem tls/pebble.minica.pem
 	docker compose exec -T caddy sh -c 'wget --no-check-certificate -qO- https://pebble:15000/roots/0' > tls/pebble-root.pem
-	@echo "  pebble (ACME CA)   : https://pebble:14000/dir — in-network only"
-	@echo "  api root (minica)  : tls/pebble.minica.pem — for acme_ca_root (caddy → pebble)"
-	@echo "  issuance root      : tls/pebble-root.pem — for curl --cacert (ephemeral:"
-	@echo "                        regenerated at every pebble launch; refetch with make acme)"
+	@echo "  pebble (ACME CA)  : https://pebble:14000/dir — in-network only"
+	@echo "  api root          : acme/pebble.minica.pem — committed fixture (acme_ca_root)"
+	@echo "  issuance root     : tls/pebble-root.pem — for curl --cacert (ephemeral:"
+	@echo "                      regenerated at every pebble launch; refetch with make acme)"
 
 reset: ## Reset the active config back to step 01 (hello, caddy)
 	./scripts/step.sh steps/01-hello.caddyfile
@@ -123,7 +122,7 @@ format-check: ## Prettier check without writing (docs and config)
 
 validate-steps: ## Validate every step Caddyfile with caddy validate (needs Docker)
 	@for f in steps/*.caddyfile; do \
-	  docker run --rm -v "$(CURDIR)":/src -w /src \
+	  docker run --rm -v "$(CURDIR)":/src -v "$(CURDIR)/acme":/acme:ro -w /src \
 	    $(CADDY_IMAGE) caddy validate --config "$$f" --adapter caddyfile >/dev/null 2>&1 \
 	    || { echo "  ✗ invalid: $$f"; exit 1; }; \
 	  echo "  ✓ $$f"; \

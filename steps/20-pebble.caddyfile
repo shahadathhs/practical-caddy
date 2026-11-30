@@ -19,9 +19,11 @@
 #
 # TWO roots, two jobs (the author lost an hour to this — it earns its
 # lines):
-#   tls/pebble.minica.pem   signs pebble's OWN API TLS — the
+#   tls/pebble.minica.pem → acme/pebble.minica.pem (committed fixture)
+#                           signs pebble's OWN API TLS — the
 #                           acme_ca_root below, so CADDY can talk to
-#                           pebble
+#                           pebble (pebble's public test root, shipped
+#                           in their repo)
 #   tls/pebble-root.pem     the EPHEMERAL root that signs the certs
 #                           pebble ISSUES — regenerated at every pebble
 #                           launch, fetched from pebble's management
@@ -65,7 +67,7 @@
 #   make step s=21
 {
 	acme_ca https://pebble:14000/dir
-	acme_ca_root /tls/pebble.minica.pem
+	acme_ca_root /acme/pebble.minica.pem
 }
 
 caddy.lab {
