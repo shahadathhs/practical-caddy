@@ -1,0 +1,56 @@
+# STEP 19 — tls internal: Caddy becomes its own certificate authority
+#
+# Act IV. Every step so far spoke plain HTTP on :80 — deliberately,
+# because Caddy's headline feature deserves its own act: automatic
+# HTTPS. On a real domain that means ACME (step 20, with a local
+# certificate authority). Today: Caddy mints its OWN root, signs a leaf
+# for the site, presents it — and your curl verifies the chain.
+#
+#   localhost      a site name — TLS needs one (certificates are for
+#                  names, not ports). Auto-HTTPS kicks in, and for
+#                  localhost Caddy uses the internal CA
+#   tls internal   says it out loud: issue from the CA living in /data
+#                  (the caddy_data volume), not from Let's Encrypt
+#
+# The lab's TLS door is https://localhost:8443 — compose publishes the
+# container's :443 there. Compose also mounts ./tls (gitignored) for
+# the mTLS half below.
+#
+# Probe — the insecure way first (what -k really means):
+#   curl -k https://localhost:8443
+# It works — but "-k" is "trust ME", not "trust the server": anyone
+# between you and the proxy could be the "api1" answering.
+#
+# Probe — the verified way. Export Caddy's root certificate:
+#   docker compose exec caddy cat /data/caddy/pki/authorities/local/root.crt > /tmp/root.crt
+#   curl --cacert /tmp/root.crt https://localhost:8443
+#
+# Expected — a real handshake, a real chain, and the familiar bodies:
+#   api1 · handled 3 · busy 1
+# Same fleet, same balancing — the door became TLS without touching a
+# single balancing line. (Note what also appeared: the HTTP listener
+# now answers with a redirect — auto-HTTPS did that.)
+#
+# mTLS, the second half (try it): make CLIENTS prove themselves too.
+# Generate a client CA and a client cert with openssl on the host:
+#   mkdir -p tls
+#   openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=lab-client-ca" -keyout tls/client-ca.key -out tls/client-ca.crt
+#   openssl req -newkey rsa:2048 -nodes -subj "/CN=lab-client" -keyout tls/client.key -out tls/client.csr
+#   openssl x509 -req -in tls/client.csr -CA tls/client-ca.crt -CAkey tls/client-ca.key -CAcreateserial -days 1 -out tls/client.crt
+# Then make the server demand it — replace `tls internal` with:
+#   tls internal {
+#       client_auth {
+#           trust_pool file /tls/client-ca.crt
+#           mode require_and_verify
+#       }
+#   }
+#   make step s=19
+#   curl --cacert /tmp/root.crt https://localhost:8443          # rejected — no client cert
+#   curl --cacert /tmp/root.crt --cert tls/client.crt --key tls/client.key https://localhost:8443   # 200
+#
+# Then:
+#   make step s=20
+localhost {
+	tls internal
+	reverse_proxy api1:3000 api2:3000 api3:3000
+}

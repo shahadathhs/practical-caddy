@@ -18,3 +18,4 @@ node_modules/
 # ── Lab runtime state (generated, never committed) ──
 conf.d/Caddyfile
 compose.override.yaml
+tls/

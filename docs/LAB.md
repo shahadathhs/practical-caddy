@@ -391,6 +391,26 @@ vanished behind it until a path matcher was added), and the access log
 records the request side only — who served it stays in the bodies and
 the gauge.
 
+## Step 19 — tls internal
+
+```bash
+make step s=19
+curl -k https://localhost:8443
+docker compose exec caddy cat /data/caddy/pki/authorities/local/root.crt > /tmp/root.crt
+curl --cacert /tmp/root.crt https://localhost:8443
+curl -s -o /dev/null -w '%{http_code} → %{redirect_url}\n' http://localhost:8080
+```
+
+Verified: same fleet, same balancing — but the door is TLS now. The
+root lives in the `caddy_data` volume (`/data/caddy/pki/...`) with its
+intermediate; `--cacert` turns "-k, trust me" into a real verified
+chain. The HTTP door answers **308 → https** — auto-HTTPS appeared the
+moment the site had a name. The mTLS variant in the step header was
+verified live too: `trust_pool file /tls/client-ca.crt` +
+`mode require_and_verify` — no client cert, no service; with
+`--cert`/`--key`, full mutual TLS. (The lab's TLS door is :8443;
+compose publishes the container's :443 there.)
+
 ## How a step switch works
 
 `make step s=…` → `scripts/step.sh`:

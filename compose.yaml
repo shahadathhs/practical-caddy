@@ -47,10 +47,12 @@ services:
     image: caddy:2.11-alpine
     ports:
       - "8080:80"
+      - "8443:443" # TLS steps (act IV) — localhost's cert door
       - "127.0.0.1:2019:2019" # admin API (act III) — loopback only, never expose publicly
     volumes:
       - ./conf.d:/etc/caddy:ro
       - ./public:/srv:ro
+      - ./tls:/tls:ro # client CA for the mTLS variant (generated, gitignored)
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
