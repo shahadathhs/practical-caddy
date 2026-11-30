@@ -240,7 +240,7 @@ The whole directory `conf.d/` is bind-mounted into the container as
 | Knob                    | Command                                                                                     | Used by steps  |
 | ----------------------- | ------------------------------------------------------------------------------------------- | -------------- |
 | slow a backend          | `make slow api=api1 ms=2000` (undo: `make normal api=api1`)                                 | 07, 11         |
-| sick / heal a backend   | `make sick api=api2` / `make heal api=api2`                                                 | 11, 12         |
+| sick / heal a backend   | `make sick api=api2` / `make heal api=api2`                                                 | 11, 12, 13     |
 | kill / revive a backend | `make stop s=api2` / `make start s=api2`                                                    | 13, 14         |
 | watch who serves what   | `for i in $(seq 1 12); do curl -s localhost:8080; done \| cut -d' ' -f1 \| sort \| uniq -c` | most of act II |
 

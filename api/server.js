@@ -14,10 +14,13 @@
  *            backend slow on purpose with `make slow api=api1 ms=2000`
  *            (steps 07 and 11 depend on this)
  *
- * /health is the flippable endpoint the health steps depend on (11 and
- * 12): 200 "ok" by default, 503 "sick" once the marker file exists —
- * `make sick api=api2` touches it, `make heal api=api2` removes it.
- * Instant, no restart (scripts/flip.sh).
+ * /health is the flippable endpoint the health steps depend on: 200
+ * "ok" by default, 503 "sick" once the marker file exists. `make sick`
+ * breaks the WHOLE backend, not just /health: every path answers 503
+ * instantly — active checks (step 12) watch /health, passive health
+ * (step 11) watches the 5xx responses, and retries (step 13) meet a
+ * round-trip failure. `make heal api=api2` removes the marker: instant,
+ * no restart (scripts/flip.sh).
  *
  * The response body is deliberately "name first": the lab's probe
  * commands pipe through `cut -d' ' -f1` to count which server handled
@@ -42,12 +45,22 @@ let busy = 0;
 
 http
   .createServer((req, res) => {
+    const sick = existsSync(SICK_MARKER);
+
     if (req.url === "/health") {
       // health probe: never delayed, never counted — and flippable
-      const healthy = !existsSync(SICK_MARKER);
-      const body = healthy ? "ok\n" : "sick\n";
-      res.writeHead(healthy ? 200 : 503, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end(body);
+      res.writeHead(sick ? 503 : 200, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end(sick ? "sick\n" : "ok\n");
+      return;
+    }
+
+    if (sick) {
+      // the app is broken: every path answers 503, instantly — no delay,
+      // no counter. What notices differs: active checks watch /health,
+      // passive health watches these 5xx responses, retries see a
+      // failed round trip on a request they may not repeat.
+      res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("sick\n");
       return;
     }
 

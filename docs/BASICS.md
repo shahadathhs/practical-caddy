@@ -68,7 +68,9 @@ Identical to the sibling nginx lab — same three backends, same one door:
 
 Two upgrades over the nginx cast, for the balancing act:
 
-- `/health` is **flippable**: `make sick api=api2` → 503, `make heal api=api2`
-  → 200 (a marker file inside the container — instant, no restart)
+- `/health` is **flippable**: `make sick api=api2` → the WHOLE backend
+  answers 503 on every path (instant, a marker file — no restart),
+  `make heal api=api2` → 200 again. Active checks watch `/health`;
+  passive health and retries watch the 5xx responses on real traffic.
 - every body carries a **busy count** (in-flight requests right now), so
   `least_conn` and power-of-two-choices become visible in the probe output

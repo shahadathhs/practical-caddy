@@ -45,10 +45,10 @@ make check                              # lint + validate all step Caddyfiles
   the expected outcome.
 - `api/server.js` stays **dependency-free plain Node** — backends run in
   `node:26-alpine` with no npm install. Configuration via env (`NAME`,
-  `DELAY_MS`), never by copying the file three times. `/health` flips
-  between 200 and 503 via a marker file (`make sick` / `make heal`); the
-  response body carries a `busy` in-flight count so least_conn becomes
-  visible in probes.
+  `DELAY_MS`), never by copying the file three times. `make sick` breaks a
+  backend — **every path answers 503** via a marker file (`make heal`
+  restores); healthy responses carry a `busy` in-flight count so
+  least_conn becomes visible in probes.
 - Backends have **no published ports** — only `caddy` exposes `:8080` (plus
   the admin API on `127.0.0.1:2019`, loopback only). Never publish backend
   ports; the private network is the point of the lab.
