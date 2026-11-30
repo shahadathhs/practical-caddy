@@ -1,0 +1,59 @@
+# STEP 11 — Passive health: the fleet that benches its own wounded
+#
+# Steps 09 and 10 both ended on the same cliff: a dead backend keeps
+# receiving its requests (bob's 502), because nothing TELLS the balancer
+# it is gone. Passive health is the watching half of the fix — no
+# probes, no timers: real traffic itself reports failures, and a
+# backend that fails gets benched for a memory window.
+#
+#   fail_duration 30s         how long a failure is remembered — the one
+#                             knob that turns passive health ON
+#   unhealthy_status 5xx      a 5xx RESPONSE counts as a failure
+#   unhealthy_latency 1500ms  a response slower than this counts as one
+#   max_fails                 failures before benching (default 1)
+#   unhealthy_request_count   the overload guard — more than N in-flight
+#                             means "benched until it drains" (not set here)
+#
+# The honest trade, visible in every experiment below: benching protects
+# request #2 onward — exactly ONE request still pays for the discovery.
+# (Step 13's retries remove even that victim.)
+#
+# Experiment 1 — a backend DIES (connection refused):
+#   make stop s=api2
+#   for i in $(seq 1 12); do curl -s -o /dev/null -w '%{http_code} ' localhost:8080; done; echo
+#   make start s=api2
+#
+# Expected — exactly one 502, wherever api2's first request happened to
+# land, then protection:
+#   200 200 502 200 200 200 200 200 200 200 200 200
+#
+# Experiment 2 — a backend goes SICK (503 on every path):
+#   make sick api=api3
+#   for i in $(seq 1 12); do curl -s -o /dev/null -w '%{http_code} ' localhost:8080; done; echo
+#   make heal api=api3
+#
+# Expected — exactly one 503, then the fleet routes around it:
+#   200 503 200 200 200 200 200 200 200 200 200 200
+#
+# Experiment 3 — a backend goes SLOW (latency eviction — no probe, no
+# 5xx, just an answer that took too long):
+#   make slow api=api1 ms=2000
+#   for i in $(seq 1 6); do curl -s -o /dev/null -w '%{time_total}s ' localhost:8080; done; echo
+#   make normal api=api1
+#
+# Expected — one request pays the two seconds, the rest are benched away:
+#   2.00s 0.01s 0.01s 0.01s 0.01s 0.01s
+#
+# Note: benching lasts the full fail_duration (30s here). Repeat an
+# experiment on the SAME backend inside that window and it is still
+# benched — which is why the three experiments use three backends.
+#
+# Then:
+#   make step s=12
+:80 {
+	reverse_proxy api1:3000 api2:3000 api3:3000 {
+		fail_duration 30s
+		unhealthy_status 5xx
+		unhealthy_latency 1500ms
+	}
+}

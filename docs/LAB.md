@@ -223,6 +223,28 @@ stacks them — `header` primary, `first` fallback, five lines. Real
 failover when api1 dies arrives with the health steps (11–12): `first`
 can only skip a backend it knows is dead.
 
+## Step 11 — passive health
+
+```bash
+make step s=11
+make stop s=api2
+for i in $(seq 1 12); do curl -s -o /dev/null -w '%{http_code} ' localhost:8080; done; echo
+make start s=api2
+make sick api=api3
+for i in $(seq 1 12); do curl -s -o /dev/null -w '%{http_code} ' localhost:8080; done; echo
+make heal api=api3
+make slow api=api1 ms=2000
+for i in $(seq 1 6); do curl -s -o /dev/null -w '%{time_total}s ' localhost:8080; done; echo
+make normal api=api1
+```
+
+Expected: exactly one 502 (dying), exactly one 503 (sick), exactly one
+2-second response (slow) — then the fleet benches the wounded backend
+for `fail_duration`. The trade vs step 13's retries: benching protects
+request #2 onward; ONE request always pays for the discovery. The three
+experiments use three different backends because a bench lasts the full
+30-second memory window.
+
 ## How a step switch works
 
 `make step s=…` → `scripts/step.sh`:
