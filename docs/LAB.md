@@ -495,6 +495,25 @@ binary swapped in. The `# MODULES:` header line opts this step out of
 `make validate-steps` — the stock binary rejects the directive, which
 is the point; it validates on the build that can run it.
 
+## Step 24 — caddy-l4: routing below HTTP
+
+```bash
+make xcaddy        # already built for step 23 — same image
+make l4
+curl -s localhost:8086/api1/one
+curl -s localhost:8086/api2/two
+curl -s localhost:8086/whatever
+```
+
+Verified: three answers from three backends — `api1`, `api2`, `api3` —
+chosen by a proxy that never parsed a single request line. The
+`http` matcher sniffs the first bytes of the raw TCP stream
+(independent packet parsing) and exposes the ordinary matcher modules
+at the _connection_ level; the `proxy` handler then pipes bytes
+uninspected. The production pattern (in the step header) is the same
+shape with `tls sni` — encrypted passthrough routing, one listener,
+many protocols.
+
 ## How a step switch works
 
 `make step s=…` → `scripts/step.sh`:

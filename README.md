@@ -4,7 +4,7 @@
 
 **A proxy you can actually watch think.**
 
-Three backends. One Caddy. Twenty-three Caddyfiles you hot-swap while it runs —
+Three backends. One Caddy. Twenty-four Caddyfiles you hot-swap while it runs —
 routing, every load-balancing policy, passive **and** active health checks,
 retries, a redeploy nobody notices — live, in Docker Compose, under your own
 curls.
@@ -91,7 +91,7 @@ exact commands, Windows → WSL2).
 
 ## 🧪 Step gallery
 
-Twenty-three self-contained Caddyfiles in [`steps/`](steps/) — each one a
+Twenty-four self-contained Caddyfiles in [`steps/`](steps/) — each one a
 complete config with its probe commands and expected outcome in the
 header. Switch live; the running Caddy is never restarted.
 
@@ -120,6 +120,7 @@ header. Switch live; the running Caddy is never restarted.
 | 21  | [On-demand TLS][s21]       | `s=21`          | certs minted at the handshake, gated by your own ask route     |
 | 22  | [The fleet][s22]           | `s=22`          | two proxies, one root, the SAME certificate (identical serial) |
 | 23  | [xcaddy][s23]              | `make custom`   | 5 × 200, 25 × 429 — rate limiting you compiled in yourself     |
+| 24  | [caddy-l4][s24]            | `make l4`       | bytes routed by sniffed path — no HTTP ever parsed             |
 
 [s1]: steps/01-hello.caddyfile
 [s2]: steps/02-matchers.caddyfile
@@ -144,6 +145,7 @@ header. Switch live; the running Caddy is never restarted.
 [s21]: steps/21-on-demand.caddyfile
 [s22]: steps/22-fleet.caddyfile
 [s23]: steps/23-ratelimit.caddyfile
+[s24]: steps/24-l4.caddyfile
 
 **The walkthrough with real captured output for every step is
 [docs/LAB.md](docs/LAB.md).**
@@ -219,7 +221,7 @@ practical-caddy/
 
 ## 🏆 Challenges
 
-After the twenty-three steps, three extensions (all against your own stack):
+After the twenty-four steps, three extensions (all against your own stack):
 
 1. **A fourth backend** — add `api4` (compose + step 09's config), keep
    the `header` policy, and count which customers switch homes when the

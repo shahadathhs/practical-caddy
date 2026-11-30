@@ -1,0 +1,70 @@
+# MODULES: caddy-l4 — needs the custom build: make xcaddy
+#
+# STEP 24 — caddy-l4: routing below HTTP
+#
+# Everything in this lab so far lived at layer 7: the proxy parsed
+# requests. The layer-4 app doesn't even know HTTP exists — it routes
+# raw TCP connections, and this step routes them by the PATH of the
+# HTTP request flowing inside, without ever parsing HTTP:
+#
+#   layer4 { … }      a second app, independent of the HTTP app — its
+#                     own listeners (it cannot share the HTTP app's
+#                     addresses, hence :8086)
+#   http path …       the "http" matcher SNIFFS the first bytes of the
+#                     stream (independent raw packet parsing — no HTTP
+#                     machinery involved) and exposes the ordinary
+#                     http.matchers modules to the connection: path,
+#                     host, header, method…
+#   proxy api1:3000   the L4 handler: pipe the bytes, un-inspected
+#
+# This step runs on the custom build too (the `l4` compose service,
+# `make l4`, door :8086 — `make step` cannot switch to it: the stock
+# binary has no layer4 app, and the `# MODULES:` line above keeps
+# `make validate-steps` skipping it).
+#
+#   make xcaddy      (already built for step 23 — same image)
+#   make l4
+#   sleep 1
+#
+# Probe — the path decides which BYTES go where:
+#   curl -s localhost:8086/api1/anything
+#   curl -s localhost:8086/api2/anything
+#   curl -s localhost:8086/whatever
+#
+# Expected — three answers from three backends, chosen by a proxy that
+# never parsed a single request line:
+#   api1 · handled 1 · busy 1
+#   api2 · handled 1 · busy 1
+#   api3 · handled 1 · busy 1
+#
+# The production pattern (from caddy-l4's docs) is the same shape with
+# TLS instead of HTTP — SNI routing with passthrough, the bytes
+# flowing through ENCRYPTED, never decrypted:
+#   @app tls sni app.example.com
+#   route @app {
+#       proxy app.internal:443
+#   }
+# One listener, many protocols: match tls by SNI, dns, wireguard,
+# ssh… and route each to where it belongs.
+#
+# Then:
+#   make step s=25
+{
+	layer4 {
+		:8086 {
+			@api1 http path /api1/*
+			route @api1 {
+				proxy api1:3000
+			}
+
+			@api2 http path /api2/*
+			route @api2 {
+				proxy api2:3000
+			}
+
+			route {
+				proxy api3:3000
+			}
+		}
+	}
+}
