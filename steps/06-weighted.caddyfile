@@ -1,0 +1,32 @@
+# STEP 06 — weighted_round_robin: same share, different rhythm
+#
+# Some backends are stronger; they should take a proportionally larger
+# share. Weights are RELATIVE — "3 1 1" means api1 serves 3 of every 5
+# requests (60%): the same math as nginx's weight=3. The rhythm is where
+# the engines differ:
+#
+#   nginx      interleaves smoothly: a1 a2 a1 a3 a1 a2 …
+#   caddy      takes runs:           api1 api1 api1 api2 api3 …
+#
+# Same destination, different arrival pattern — bursty on the strong
+# backend, idle gaps on the weak ones. Count the probe: 6/2/2 out of 10
+# (any multiple of 5 divides evenly).
+#
+# Bonus (try it, then switch back): weight 0 —
+#   lb_policy weighted_round_robin 0 1 1
+# disables a backend for NEW requests without deleting its line: a live
+# drain, ready to be scaled back up.
+#
+# Probe (the sequence, not the histogram):
+#   for i in $(seq 1 10); do curl -s localhost:8080; done | cut -d' ' -f1 | paste -sd' ' -
+#
+# Expected:
+#   api1 api1 api1 api2 api3 api1 api1 api1 api2 api3
+#
+# Then:
+#   make step s=7
+:80 {
+	reverse_proxy api1:3000 api2:3000 api3:3000 {
+		lb_policy weighted_round_robin 3 1 1
+	}
+}
