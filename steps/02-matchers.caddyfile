@@ -1,0 +1,69 @@
+# STEP 02 — Matchers and handle: routing with opinions
+#
+# Step 01 was one route; real sites are many. Caddy's routing grammar in
+# four pieces, all in this step:
+#
+#   named matchers   @api path /api/*     a label for one condition (or
+#                                         several — lines inside a block
+#                                         are AND-ed together)
+#   handle blocks                         MUTUALLY EXCLUSIVE routes: the
+#                                         first block that matches takes
+#                                         the request, in the order
+#                                         written
+#   handle_path /strip/*                  handle + prefix strip: whatever
+#                                         follows runs without the /strip
+#                                         prefix ({path} proves it)
+#   expression      CEL in a matcher      when paths, headers and queries
+#                                         are not enough, a full
+#                                         expression decides
+#
+# The last `handle` has no matcher — the else branch. It catches
+# everything the earlier blocks didn't.
+#
+# One Caddyfile gotcha this step eats on purpose: a directive argument
+# that starts with "/" is read as an inline path matcher — even when
+# quoted. `respond /api "text"` means "respond to path /api with text";
+# a body string starting with "/" would be mistaken for a matcher too,
+# so bodies below deliberately start with a word.
+#
+# Probe:
+#   curl -s localhost:8080/anything
+#   curl -s localhost:8080/api/users
+#   curl -s localhost:8080/strip/abc
+#   curl -s -A "iPhone" localhost:8080/phone
+#   curl -s -H "Want: truth" localhost:8080/truth
+#
+# Expected:
+#   fallback: GET /anything
+#   matched: /api/* — the backends move in at step 03
+#   handle_path stripped /strip — a backend would see /abc
+#   named matcher: your User-Agent matched *iPhone*
+#   expression matcher: header Want was truth
+#
+# Then:
+#   make step s=3
+:80 {
+	@api path /api/*
+	@mobile header User-Agent *iPhone*
+	@truth expression {header.Want} == "truth"
+
+	handle @api {
+		respond "matched: /api/* — the backends move in at step 03"
+	}
+
+	handle_path /strip/* {
+		respond "handle_path stripped /strip — a backend would see {path}"
+	}
+
+	handle @mobile {
+		respond "named matcher: your User-Agent matched *iPhone*"
+	}
+
+	handle @truth {
+		respond "expression matcher: header Want was truth"
+	}
+
+	handle {
+		respond "fallback: {method} {path}"
+	}
+}

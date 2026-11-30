@@ -50,6 +50,22 @@ zero-downtime reload via the admin API):
 make step s=1
 ```
 
+## Step 02 — matchers and handle
+
+```bash
+make step s=2
+curl -s localhost:8080/anything               # → fallback: GET /anything
+curl -s localhost:8080/api/users              # → matched: /api/* — backends at step 03
+curl -s localhost:8080/strip/abc              # → prefix stripped, {path} is /abc
+curl -s -A "iPhone" localhost:8080/phone      # → the User-Agent matcher
+curl -s -H "Want: truth" localhost:8080/truth # → the expression matcher
+```
+
+What to notice: `handle` blocks are mutually exclusive — first match
+wins, in the order written; the bare `handle` at the end is the else
+branch. `handle_path` strips its prefix before anything inside it runs —
+that's why `{path}` reports `/abc` for `/strip/abc`.
+
 ## How a step switch works
 
 `make step s=…` → `scripts/step.sh`:
