@@ -284,6 +284,20 @@ double-charge. The opt-in is `lb_retry_match expression
 \`{rp.status_code} in [502, 503, 504]\``— which retries POSTs too,
 unless you add`&& {method} == "GET"` yourself.
 
+## Step 14 — the hold pattern
+
+```bash
+make step s=14
+for i in $(seq 1 25); do curl -s -o /dev/null -w '%{http_code}/%{time_total}s\n' localhost:8080; sleep 0.3; done &
+sleep 3; make recreate s=api1; wait
+```
+
+Expected: 25/25 **200** — never a 502 — with one request held ~1s (the
+recreate window) while the rest answer in milliseconds. The proxy IS
+the queue: a redeploy of the only backend is invisible to customers,
+bounded by `lb_try_duration`. Hold time is latency, not magic — size
+the window to your slowest deploy.
+
 ## How a step switch works
 
 `make step s=…` → `scripts/step.sh`:

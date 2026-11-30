@@ -1,0 +1,49 @@
+# STEP 14 — The hold pattern: a redeploy nobody notices
+#
+# Everything so far balanced across a fleet. This step runs the fleet
+# DOWN TO ONE — no failover partner, nothing to re-roll onto — and
+# asks the opposite question: can a redeploy be invisible?
+#
+#   reverse_proxy api1:3000   ONE upstream — the whole service
+#   lb_try_duration 10s       hold a request up to 10s while its only
+#                             backend is unavailable, retrying the dial…
+#   lb_try_interval 250ms     …every 250ms
+#
+# Requests that arrive during the restart window are not failed — they
+# WAIT. The customer sees a slow response, never an error. Ten seconds
+# of hold buys you a rolling restart, a container recreate, a crash
+# loop window: the proxy is the queue.
+#
+# The experiment (two terminals is the best seat in the house):
+#   # terminal 1 — a customer every 300ms, watching codes and times:
+#   while true; do curl -s -o /dev/null -w '%{http_code}/%{time_total}s\n' localhost:8080; sleep 0.3; done
+#
+#   # terminal 2 — redeploy the ONLY backend:
+#   make recreate s=api1
+#
+# Expected in terminal 1 — never a 502; during the recreate the
+# time_total climbs (the hold), then snaps back:
+#   200/0.003s
+#   200/0.002s
+#   200/2.4s      ← held while api1 was being recreated
+#   200/1.8s      ← held (still within the window)
+#   200/0.004s
+#   200/0.003s
+#
+# One-terminal version (25 customers across a recreate):
+#   for i in $(seq 1 25); do curl -s -o /dev/null -w '%{http_code}/%{time_total}s\n' localhost:8080; sleep 0.3; done &
+#   sleep 3; make recreate s=api1; wait
+#
+# Caveats worth knowing: hold time is latency, not magic — a customer
+# held 9s is slower than a customer failed fast and retried by the app;
+# and after lb_try_duration the request DOES fail. Choose the window to
+# cover your slowest deploy, not your patience.
+#
+# Then:
+#   make step s=15
+:80 {
+	reverse_proxy api1:3000 {
+		lb_try_duration 10s
+		lb_try_interval 250ms
+	}
+}
