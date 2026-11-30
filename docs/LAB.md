@@ -245,6 +245,24 @@ request #2 onward; ONE request always pays for the discovery. The three
 experiments use three different backends because a bench lasts the full
 30-second memory window.
 
+## Step 12 — active health
+
+```bash
+make step s=12
+make sick api=api2
+sleep 8
+for i in $(seq 1 12); do curl -s -o /dev/null -w '%{http_code} ' localhost:8080; done; echo
+make heal api=api2
+sleep 8
+```
+
+Expected: while api2 is sick — **all 200s and no api2 in the bodies**.
+The timer asked /health twice, benched api2 before any customer could
+pay (step 11's single 503 victim is gone). After healing, two passes
+re-admit it and the rotation evens out. nginx open source has no
+equivalent — active checks are the nginx-Plus sales pitch, four lines
+in Caddy.
+
 ## How a step switch works
 
 `make step s=…` → `scripts/step.sh`:

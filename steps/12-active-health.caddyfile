@@ -1,0 +1,53 @@
+# STEP 12 — Active health: the fleet that asks instead of guessing
+#
+# Passive health needs a victim — one real request must fail before the
+# fleet learns (step 11's single 502/503). Active health REMOVES the
+# victim: on a timer, in the background, Caddy calls each backend
+# itself and gates traffic by the answer. nginx open source has nothing
+# like this — it is the nginx-Plus sales pitch; in Caddy it is four
+# lines.
+#
+#   health_uri /health    the probe path — setting it turns checks ON
+#   health_interval 3s   how often to ask (default 30s; impatient, for a lab)
+#   health_fails 2       consecutive fails before benching
+#   health_passes 2      consecutive passes before re-admitting
+#
+# The backends answer /health with 200 "ok" — until `make sick` makes
+# every path answer 503. Notice what passive health could NOT see: the
+# sick marker was invisible until a real customer paid. Active checks
+# see it before any customer does — zero victims.
+#
+# The experiment (the sleep is part of it — the checks need two
+# intervals to decide):
+#   make sick api=api2
+#   sleep 8
+#   for i in $(seq 1 12); do curl -s -o /dev/null -w '%{http_code} ' localhost:8080; done; echo
+#   for i in $(seq 1 12); do curl -s localhost:8080; done | cut -d' ' -f1 | grep -v x-forwarded | sort | uniq -c
+#   make heal api=api2
+#   sleep 8
+#   for i in $(seq 1 12); do curl -s localhost:8080; done | cut -d' ' -f1 | grep -v x-forwarded | sort | uniq -c
+#
+# Expected — while sick: all 200s, and api2 absent from the bodies (no
+# victim, no benching clock, no waiting for a failure to happen):
+#   200 200 200 200 200 200 200 200 200 200 200 200
+#        6 api1
+#        6 api3
+# After healing: two passes re-admit api2, and the rotation evens out
+# (roughly a third each).
+#
+# Caveats worth carrying forward: checks run per proxy-handler (two
+# reverse_proxy blocks to the same upstream track separately); active
+# checks do NOT run for dynamic upstreams (step 15's caveat); and a
+# health endpoint that is cheap but honest is its own art — /health
+# answering "ok" while the database is down is the classic false-green.
+#
+# Then:
+#   make step s=13
+:80 {
+	reverse_proxy api1:3000 api2:3000 api3:3000 {
+		health_uri /health
+		health_interval 3s
+		health_fails 2
+		health_passes 2
+	}
+}
