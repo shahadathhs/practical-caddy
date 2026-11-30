@@ -4,7 +4,7 @@
 
 **A proxy you can actually watch think.**
 
-Three backends. One Caddy. Twenty Caddyfiles you hot-swap while it runs —
+Three backends. One Caddy. Twenty-one Caddyfiles you hot-swap while it runs —
 routing, every load-balancing policy, passive **and** active health checks,
 retries, a redeploy nobody notices — live, in Docker Compose, under your own
 curls.
@@ -91,7 +91,7 @@ exact commands, Windows → WSL2).
 
 ## 🧪 Step gallery
 
-Twenty self-contained Caddyfiles in [`steps/`](steps/) — each one a
+Twenty-one self-contained Caddyfiles in [`steps/`](steps/) — each one a
 complete config with its probe commands and expected outcome in the
 header. Switch live; the running Caddy is never restarted.
 
@@ -117,6 +117,7 @@ header. Switch live; the running Caddy is never restarted.
 | 18  | [Logs & metrics][s18]      | `s=18`          | sick → the health gauge flips to 0; JSON access logs          |
 | 19  | [tls internal][s19]        | `s=19`          | Caddy is its own CA; --cacert verifies; mTLS variant          |
 | 20  | [Real ACME][s20]           | `s=20`          | Pebble issues over a real HTTP-01; two roots, two jobs        |
+| 21  | [On-demand TLS][s21]       | `s=21`          | certs minted at the handshake, gated by your own ask route    |
 
 [s1]: steps/01-hello.caddyfile
 [s2]: steps/02-matchers.caddyfile
@@ -138,6 +139,7 @@ header. Switch live; the running Caddy is never restarted.
 [s18]: steps/18-metrics.caddyfile
 [s19]: steps/19-internal-ca.caddyfile
 [s20]: steps/20-pebble.caddyfile
+[s21]: steps/21-on-demand.caddyfile
 
 **The walkthrough with real captured output for every step is
 [docs/LAB.md](docs/LAB.md).**
@@ -213,7 +215,7 @@ practical-caddy/
 
 ## 🏆 Challenges
 
-After the twenty steps, three extensions (all against your own stack):
+After the twenty-one steps, three extensions (all against your own stack):
 
 1. **A fourth backend** — add `api4` (compose + step 09's config), keep
    the `header` policy, and count which customers switch homes when the

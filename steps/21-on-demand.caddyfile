@@ -1,0 +1,79 @@
+# STEP 21 — On-demand TLS: the certificate minted at the handshake
+#
+# Every cert so far existed before the request did — issued at config
+# load. On-demand flips it: a client connects with ANY name, and the
+# certificate is obtained DURING the handshake, for exactly that name.
+# This is how frontends serve thousands of tenant domains without
+# pre-issuing anything.
+#
+# Obviously that is an open mint — anyone could make you issue certs
+# for any name they claim. So on-demand is gated: Caddy asks YOU first
+# ("ask" below) — an HTTP GET with ?domain=<name>; a 2xx answer means
+# issue, anything else means refuse. The ask endpoint is YOUR policy,
+# in a route:
+#
+#   @allowed expression {query.domain} == "welcome.lab"
+#     the allow-list — one CEL expression on the query parameter.
+#     stranger.lab is NOT on it.
+#
+# The :443 site itself is a catch-all with `tls internal { on_demand }`
+# — any SNI, internal CA, mint at connect.
+#
+# Probe — inspect the gate first (it is just HTTP):
+#   curl -s "localhost:8080/ask?domain=welcome.lab"; echo
+#   curl -s -o /dev/null -w '%{http_code}\n' "localhost:8080/ask?domain=stranger.lab"
+#
+# Expected — the gate is a route you control:
+#   allowed
+#   403
+#
+# Probe — a certificate minted at the handshake (same root as step 19):
+#   docker compose exec caddy cat /data/caddy/pki/authorities/local/root.crt > /tmp/root.crt
+#   curl --cacert /tmp/root.crt --resolve welcome.lab:8443:127.0.0.1 https://welcome.lab:8443
+#
+# Expected — the familiar fleet, over a certificate that did not exist
+# one second ago (the internal CA is fast — milliseconds — so the proof
+# of on-demand is not latency; it is the last probe's timestamp):
+#   api1 · handled 1 · busy 1
+#
+# Probe — a name the gate refuses:
+#   curl --cacert /tmp/root.crt --resolve stranger.lab:8443:127.0.0.1 https://stranger.lab:8443
+#
+# Expected — the handshake itself fails; there is no certificate, and
+# none was issued:
+#   curl: (35) …
+#
+# Probe — the proof of "at handshake time": WHEN was it obtained?
+#   docker compose logs caddy | grep -i 'obtained' | tail -2
+#
+# Expected — obtained for welcome.lab with a timestamp from your FIRST
+# curl — not from the reload, unlike every step before this one:
+#   …"msg":"certificate obtained successfully","identifier":"welcome.lab","issuer":"local"…
+#
+# Then:
+#   make step s=22
+{
+	on_demand_tls {
+		ask http://localhost:80/ask
+	}
+}
+
+:80 {
+	@allowed expression {query.domain} == "welcome.lab"
+	handle @allowed {
+		respond "allowed"
+	}
+	handle /ask {
+		respond "denied" 403
+	}
+	handle {
+		respond "the ask gate lives here — the on-demand TLS door is :8443"
+	}
+}
+
+:443 {
+	tls internal {
+		on_demand
+	}
+	reverse_proxy api1:3000 api2:3000 api3:3000
+}

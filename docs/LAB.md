@@ -437,6 +437,26 @@ your curl trusts). Issuance takes ~11s: pebble's retryAfter delays are
 real. Restart pebble and the ephemeral root — and every issued cert —
 is dead; `make acme` refetches.
 
+## Step 21 — on-demand TLS
+
+```bash
+make step s=21
+curl -s "localhost:8080/ask?domain=welcome.lab"; echo
+curl -s -o /dev/null -w '%{http_code}\n' "localhost:8080/ask?domain=stranger.lab"
+docker compose exec caddy cat /data/caddy/pki/authorities/local/root.crt > /tmp/root.crt
+curl --cacert /tmp/root.crt --resolve welcome.lab:8443:127.0.0.1 https://welcome.lab:8443
+curl --cacert /tmp/root.crt --resolve stranger.lab:8443:127.0.0.1 https://stranger.lab:8443
+docker compose logs caddy | grep -i obtained | tail -1
+```
+
+Verified: the ask gate is a plain route — `welcome.lab` → "allowed",
+`stranger.lab` → 403. The first curl to welcome.lab mints a certificate
+FROM THE INTERNAL CA AT HANDSHAKE TIME (the internal CA is fast, so the
+proof is the log's timestamp — obtained at your curl, not at the
+reload); stranger.lab's handshake fails outright — no cert, none
+issued. The gate itself is one CEL expression on the query parameter:
+your policy, your route, your decision.
+
 ## How a step switch works
 
 `make step s=…` → `scripts/step.sh`:
