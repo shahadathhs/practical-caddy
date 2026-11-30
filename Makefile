@@ -16,7 +16,7 @@ CADDY_IMAGE := $(shell grep -oE 'caddy:[0-9.]+-alpine' compose.yaml | head -1)
 # the backends' runtime — node --check runs in it, same trick
 NODE_IMAGE := $(shell grep -oE 'node:[0-9]+-alpine' compose.yaml | head -1)
 
-.PHONY: help setup install up down ps step reset stop start slow normal recreate sick heal logs fmt fmt-check check-js lint format format-check validate-steps check version
+.PHONY: help setup install up down ps step reset boot stop start slow normal recreate sick heal logs fmt fmt-check check-js lint format format-check validate-steps check acme version
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / \
@@ -49,6 +49,15 @@ step: ## Switch the active step: make step s=steps/04-random.caddyfile (or s=4)
 
 boot: ## Finish a step switch that changes the admin endpoint (restart caddy on the active config)
 	docker compose restart caddy
+
+acme: ## Bring up the local ACME authority for step 20 (pebble + challtestsrv)
+	docker compose --profile acme up -d
+	docker compose cp pebble:/test/certs/pebble.minica.pem tls/pebble.minica.pem
+	docker compose exec -T caddy sh -c 'wget --no-check-certificate -qO- https://pebble:15000/roots/0' > tls/pebble-root.pem
+	@echo "  pebble (ACME CA)   : https://pebble:14000/dir — in-network only"
+	@echo "  api root (minica)  : tls/pebble.minica.pem — for acme_ca_root (caddy → pebble)"
+	@echo "  issuance root      : tls/pebble-root.pem — for curl --cacert (ephemeral:"
+	@echo "                        regenerated at every pebble launch; refetch with make acme)"
 
 reset: ## Reset the active config back to step 01 (hello, caddy)
 	./scripts/step.sh steps/01-hello.caddyfile

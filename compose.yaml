@@ -45,6 +45,9 @@ services:
 
   caddy:
     image: caddy:2.11-alpine
+    networks:
+      default:
+        ipv4_address: 172.18.0.10 # static: challtestsrv points ACME validations here (step 20)
     ports:
       - "8080:80"
       - "8443:443" # TLS steps (act IV) — localhost's cert door
@@ -52,7 +55,7 @@ services:
     volumes:
       - ./conf.d:/etc/caddy:ro
       - ./public:/srv:ro
-      - ./tls:/tls:ro # client CA for the mTLS variant (generated, gitignored)
+      - ./tls:/tls:ro # client CA (mTLS, step 19) + pebble's root (step 20) — generated, gitignored
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
@@ -60,6 +63,40 @@ services:
       - api2
       - api3
 
+  # ── The local certificate authority (profile: acme, step 20) ──
+  # pebble       a real ACME server, in a container, issuing real
+  #              certificates with real challenge validations — none of
+  #              your production domains or rate limits at risk
+  # challtestsrv the DNS server pebble resolves identifiers against: it
+  #              answers EVERY name with caddy's static address above,
+  #              which is how validations reach the proxy
+  pebble:
+    image: ghcr.io/letsencrypt/pebble:latest
+    profiles: [acme]
+    # validations against caddy's REAL listeners (acme/pebble.json pins
+    # httpPort 80 / tlsPort 443 — pebble's default is 5002/5001) and DNS
+    # via challtestsrv
+    command: -config /test/pebble.json -strict -dnsserver 172.18.0.53:8053
+    environment:
+      PEBBLE_VA_NOSLEEP: "1" # no artificial validation sleeps — this is a lab
+      PEBBLE_VA_ALWAYS_VALID: "0" # honest validations only
+    volumes:
+      - ./acme/pebble.json:/test/pebble.json:ro
+
+  challtestsrv:
+    image: ghcr.io/letsencrypt/pebble-challtestsrv:latest
+    profiles: [acme]
+    command: -defaultIPv6 "" -defaultIPv4 172.18.0.10 # every name resolves to caddy
+    networks:
+      default:
+        ipv4_address: 172.18.0.53 # static: pebble's -dnsserver above
+
 volumes:
   caddy_data: # certificates and ACME account key (act IV)
   caddy_config: # on-disk runtime state (act IV)
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.18.0.0/16 # pinned so the static addresses above are stable

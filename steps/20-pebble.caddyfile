@@ -1,0 +1,73 @@
+# STEP 20 — Real ACME, locally: Pebble issues your certificate
+#
+# Step 19's CA was Caddy itself. The INTERNET's flow is ACME: an
+# authority, a challenge, a validation, a signed certificate, automatic
+# renewal — nobody copying keys by hand. The production authority is
+# Let's Encrypt; hammering it from a lab is rude (rate limits are
+# real). Pebble is Let's Encrypt's own ACME test server: a real CA
+# speaking the real protocol, doing real challenge validations — in a
+# container, reachable only inside the compose network.
+#
+# The machinery (compose profile "acme", started by `make acme`):
+#   pebble        the CA — https://pebble:14000/dir. acme/pebble.json
+#                 pins its VALIDATION ports to 80/443 (pebble's default
+#                 is 5002/5001 — validations would never find caddy)
+#   challtestsrv  the DNS server pebble resolves identifiers against
+#                 (-dnsserver): it answers EVERY name with caddy's
+#                 static address, so validation traffic reaches this
+#                 very proxy
+#
+# TWO roots, two jobs (the author lost an hour to this — it earns its
+# lines):
+#   tls/pebble.minica.pem   signs pebble's OWN API TLS — the
+#                           acme_ca_root below, so CADDY can talk to
+#                           pebble
+#   tls/pebble-root.pem     the EPHEMERAL root that signs the certs
+#                           pebble ISSUES — regenerated at every pebble
+#                           launch, fetched from pebble's management
+#                           API (GET /roots/0) — what YOUR curl trusts
+#                           to verify the issued chain
+#   `make acme` fetches both. Certificates pebble issues chain:
+#   leaf ← "Pebble Intermediate CA" ← "Pebble Root CA".
+#
+# Activation:
+#   make acme               # pebble + challtestsrv + both roots
+#   make step s=20
+#   sleep 12                # issuance is REAL and asynchronous: pebble's
+#                           # retryAfter (3s authz + 5s order) makes it
+#                           # take ~11s. Watch it live:
+#                           # docker compose logs -f caddy
+#
+# Probe — a certificate issued by a real ACME flow. The host cannot
+# resolve caddy.lab (challtestsrv answers only to pebble), so --resolve
+# routes it to the lab's door; --cacert verifies the issued chain:
+#   curl --cacert tls/pebble-root.pem --resolve caddy.lab:8443:127.0.0.1 https://caddy.lab:8443
+#
+# Expected — the familiar body, over a pebble-issued, verified chain:
+#   api2 · handled 1 · busy 1
+#
+# Probe — watch the whole protocol, both ends:
+#   docker compose logs caddy | grep -iE 'key authentication|authorization finalized|certificate obtained' | tail -3
+#   docker compose logs pebble | grep -i 'issued certificate' | tail -1
+#
+# Expected — the client serving the challenge, the CA fetching and
+# validating it, the certificate landing:
+#   …"msg":"served key authentication","identifier":"caddy.lab","challenge":"http-01"…
+#   …"msg":"authorization finalized","identifier":"caddy.lab","authz_status":"valid"…
+#   …"msg":"certificate obtained successfully","identifier":"caddy.lab","issuer":"pebble:14000-dir"…
+#   …Issued certificate serial 797284c0d5975819 for order …
+#
+# What to notice: nothing here mocks ACME — the only artificial pieces
+# are DNS that points at you and the CA being a test server. Delete the
+# two acme_* lines below and this exact config talks to Let's Encrypt.
+#
+# Then:
+#   make step s=21
+{
+	acme_ca https://pebble:14000/dir
+	acme_ca_root /tls/pebble.minica.pem
+}
+
+caddy.lab {
+	reverse_proxy api1:3000 api2:3000 api3:3000
+}

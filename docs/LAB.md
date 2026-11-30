@@ -411,6 +411,32 @@ verified live too: `trust_pool file /tls/client-ca.crt` +
 `--cert`/`--key`, full mutual TLS. (The lab's TLS door is :8443;
 compose publishes the container's :443 there.)
 
+## Step 20 — real ACME, locally
+
+```bash
+make acme
+make step s=20
+sleep 12
+curl --cacert tls/pebble-root.pem --resolve caddy.lab:8443:127.0.0.1 https://caddy.lab:8443
+docker compose logs caddy | grep -iE 'key authentication|authorization finalized|certificate obtained' | tail -3
+```
+
+Verified: the full ACME protocol, live — Caddy serves the HTTP-01 key
+to pebble (via challtestsrv's DNS → the proxy's static address), the
+authorization goes **valid**, the order finalizes, and
+`certificate obtained successfully … issuer=pebble:14000-dir`. The curl
+verifies the issued chain (`leaf ← Pebble Intermediate ← Pebble Root`)
+against `tls/pebble-root.pem` and gets a backend body.
+
+Two traps the step teaches: pebble's default **validation ports are
+5002/5001**, not 80/443 (fixed by `acme/pebble.json`), and there are
+**two different roots** — the minica that signs pebble's own API (what
+`acme_ca_root` trusts) and the ephemeral root that signs issued
+certificates (fetched from pebble's management API `/roots/0`, what
+your curl trusts). Issuance takes ~11s: pebble's retryAfter delays are
+real. Restart pebble and the ephemeral root — and every issued cert —
+is dead; `make acme` refetches.
+
 ## How a step switch works
 
 `make step s=…` → `scripts/step.sh`:
