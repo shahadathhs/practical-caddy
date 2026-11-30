@@ -166,6 +166,23 @@ bursts end in ties, ties break randomly, and the slow backend gets its
 fair share of the pile. least_conn equalizes in-flight work — it does
 not starve the slow backend.
 
+## Step 08 — random_choose 2
+
+```bash
+make step s=8
+for i in $(seq 1 99); do curl -s localhost:8080; done | cut -d' ' -f1 | grep -v x-forwarded | sort | uniq -c
+seq 1 99 | xargs -P 6 -I{} curl -s localhost:8080 | cut -d' ' -f1 | grep -v x-forwarded | sort | uniq -c
+```
+
+What to notice: the SEQUENTIAL histogram is broken on purpose —
+`64 api1 / 0 api2 / 35 api3`. With an idle fleet every candidate ties at
+0 in-flight and ties return the first slot of the two-dart reservoir,
+which the pool's first upstream occupies two-thirds of the time; the
+middle upstream only ever sits in the unreached second slot. Add
+concurrency and the same policy evens out (~a third each): the power of
+two choices needs real load to compare. A quiet fleet exposes the
+tie-breaker, not the algorithm.
+
 ## How a step switch works
 
 `make step s=…` → `scripts/step.sh`:

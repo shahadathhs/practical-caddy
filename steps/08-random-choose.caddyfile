@@ -1,0 +1,57 @@
+# STEP 08 — random_choose 2: the power of two choices (and its honest edge)
+#
+# random (step 04) spreads requests blindly. least_conn (step 07) looks
+# at every upstream before choosing. random_choose sits between: throw
+# TWO random darts, keep the less loaded hit.
+#
+# The classic "power of two choices": two samples are enough to collapse
+# imbalance from ~sqrt(n) down to ~log(n) — most of least_conn's
+# balance for almost random's cost, no scan of the whole fleet. nginx
+# has no equivalent policy.
+#
+# But fire the first probe ONE REQUEST AT A TIME and the histogram is
+# NOT a third each — this lab caught a real quirk in the implementation:
+#
+# Probe (sequential — 99 requests, one at a time, fleet idle):
+#   for i in $(seq 1 99); do curl -s localhost:8080; done | cut -d' ' -f1 | grep -v x-forwarded | sort | uniq -c
+#
+# Expected — the middle upstream starves completely, api1 wins 2:1:
+#        64 api1
+#         0 api2
+#        35 api3
+#
+# Why: with an idle fleet every candidate ties at 0 in-flight, and ties
+# return the FIRST slot of the two-dart reservoir. That slot holds the
+# pool's first upstream (api1) two times out of three; the middle
+# upstream (api2) can only ever land in the second slot — which is
+# never reached. Idle fleets expose the tie-breaker, not the algorithm.
+#
+# Now give the darts actual load to compare:
+#
+# Probe (concurrent — 99 requests, 6 in flight):
+#   seq 1 99 | xargs -P 6 -I{} curl -s localhost:8080 | cut -d' ' -f1 | grep -v x-forwarded | sort | uniq -c
+#
+# Expected — in-flight counts are real now, the darts compare them, and
+# the spread evens out (roughly a third each, every run):
+#        31 api1
+#        31 api2
+#        37 api3
+#
+# The drowning experiment (same shape as step 07):
+#   make slow api=api1 ms=2000
+#   seq 1 36 | xargs -P 12 -I{} curl -s localhost:8080 | cut -d' ' -f1 | grep -v x-forwarded | sort | uniq -c
+#   make normal api=api1
+#
+# Expected — api1 keeps only its early handful, the rest routes around
+# it (counts vary):
+#     4 api1
+#    11 api2
+#    21 api3
+#
+# Then:
+#   make step s=9
+:80 {
+	reverse_proxy api1:3000 api2:3000 api3:3000 {
+		lb_policy random_choose 2
+	}
+}
